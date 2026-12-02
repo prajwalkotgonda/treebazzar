@@ -385,6 +385,46 @@ export function normalizeOrder(data, id) {
 }
 
 /**
+ * Normalize Customer / Registered User data from mobile app (`users`) or admin (`customers`)
+ */
+export function normalizeCustomerUser(data, docId) {
+  if (!data) return null;
+  const id = String(data.id || docId || '');
+  const { password: _pwd, ...safeData } = data;
+  let joinedDate = data.joinedDate || '';
+  if (!joinedDate && data.createdAt) {
+    joinedDate = String(data.createdAt).slice(0, 10);
+  }
+  if (!joinedDate) {
+    const match = id.match(/(\d{13})/);
+    if (match) {
+      const ts = parseInt(match[1], 10);
+      if (!isNaN(ts) && ts > 0) {
+        joinedDate = new Date(ts).toISOString().slice(0, 10);
+      }
+    }
+  }
+  if (!joinedDate && data.lastLoginAt) {
+    joinedDate = String(data.lastLoginAt).slice(0, 10);
+  }
+
+  return {
+    ...safeData,
+    id,
+    name: data.name || data.customerName || 'Customer',
+    phone: String(data.phone || data.mobile || '').trim(),
+    city: data.city || data.district || '',
+    address: data.address || [data.city, data.district].filter(Boolean).join(', '),
+    email: data.email || '',
+    role: data.role || 'customer',
+    joinedDate,
+    lastLoginAt: data.lastLoginAt || data.lastActiveAt || '',
+    isOnline: Boolean(data.isOnline),
+    isRegisteredUser: id.startsWith('cust_') || data.role === 'customer',
+  };
+}
+
+/**
  * Normalize Branch Advertisement data from Firestore or local creation
  */
 export function normalizeAd(data, docId) {
@@ -489,6 +529,7 @@ export async function fetchCollectionFromFirestore(collectionName) {
         if (collectionName === 'leads') return normalizeLead(raw, d.id);
         if (collectionName === 'orders') return normalizeOrder(raw, d.id);
         if (collectionName === 'ads') return normalizeAd(raw, d.id);
+        if (collectionName === 'users' || collectionName === 'customers') return normalizeCustomerUser(raw, d.id);
         return raw;
       });
     }
@@ -498,7 +539,7 @@ export async function fetchCollectionFromFirestore(collectionName) {
 
   // REST API fallback
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${collectionName}?key=${firebaseConfig.apiKey}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${collectionName}?pageSize=500&key=${firebaseConfig.apiKey}`;
     const res = await fetch(url);
     if (!res.ok) return [];
     const data = await res.json();
@@ -511,6 +552,7 @@ export async function fetchCollectionFromFirestore(collectionName) {
       if (collectionName === 'leads') return normalizeLead(raw, id);
       if (collectionName === 'orders') return normalizeOrder(raw, id);
       if (collectionName === 'ads') return normalizeAd(raw, id);
+      if (collectionName === 'users' || collectionName === 'customers') return normalizeCustomerUser(raw, id);
       return raw;
     });
   } catch (e) {
@@ -523,14 +565,16 @@ export async function fetchCollectionFromFirestore(collectionName) {
  * Fetch and sync all collections (nurseries, plants, leads, orders, ads) from Firestore
  */
 export async function syncAllData() {
-  const [nurseries, plants, leads, orders, ads] = await Promise.all([
+  const [nurseries, plants, leads, orders, ads, customers, users] = await Promise.all([
     fetchCollectionFromFirestore('nurseries'),
     fetchCollectionFromFirestore('plants'),
     fetchCollectionFromFirestore('leads'),
     fetchCollectionFromFirestore('orders'),
-    fetchCollectionFromFirestore('ads')
+    fetchCollectionFromFirestore('ads'),
+    fetchCollectionFromFirestore('customers'),
+    fetchCollectionFromFirestore('users')
   ]);
-  return { nurseries, plants, leads, orders, ads };
+  return { nurseries, plants, leads, orders, ads, customers, users };
 }
 
 /**
@@ -687,6 +731,7 @@ export async function subscribeToCollection(collectionName, onDataReceived, onEr
           if (collectionName === 'leads') return normalizeLead(raw, d.id);
           if (collectionName === 'orders') return normalizeOrder(raw, d.id);
           if (collectionName === 'ads') return normalizeAd(raw, d.id);
+          if (collectionName === 'users' || collectionName === 'customers') return normalizeCustomerUser(raw, d.id);
           return raw;
         });
         onDataReceived(items);
@@ -1036,6 +1081,7 @@ export async function deleteOrderFromFirestore(orderId) {
  * Save Customer to Firestore
  */
 export async function saveCustomerToFirestore(customer) {
+  const targetCol = String(customer.id || '').startsWith('cust_') ? 'users' : 'customers';
   const payload = sanitizePayload({
     ...customer,
     updatedAt: new Date().toISOString()
@@ -1043,25 +1089,26 @@ export async function saveCustomerToFirestore(customer) {
   const fb = await getFirebase();
   if (fb && fb.db && fb.setDoc) {
     try {
-      await fb.setDoc(fb.doc(fb.db, 'customers', customer.id), payload, { merge: true });
+      await fb.setDoc(fb.doc(fb.db, targetCol, customer.id), payload, { merge: true });
       return true;
     } catch (err) {}
   }
-  return await saveDocumentViaRest('customers', customer.id, payload);
+  return await saveDocumentViaRest(targetCol, customer.id, payload);
 }
 
 /**
  * Delete Customer from Firestore
  */
 export async function deleteCustomerFromFirestore(customerId) {
+  const targetCol = String(customerId || '').startsWith('cust_') ? 'users' : 'customers';
   const fb = await getFirebase();
   if (fb && fb.db && fb.deleteDoc) {
     try {
-      await fb.deleteDoc(fb.doc(fb.db, 'customers', customerId));
+      await fb.deleteDoc(fb.doc(fb.db, targetCol, customerId));
       return true;
     } catch (err) {}
   }
-  return await deleteDocumentViaRest('customers', customerId);
+  return await deleteDocumentViaRest(targetCol, customerId);
 }
 
 /**

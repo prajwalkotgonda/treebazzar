@@ -159,12 +159,19 @@ export default function CustomersView({
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-lg bg-emerald-50 text-[#1E5631] flex items-center justify-center font-bold text-xs shrink-0">
-                            {customer.name.charAt(0)}
+                            {(customer.name || 'C').charAt(0)}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-slate-900 truncate">
-                              {customer.name}
-                            </p>
+                            <div className="flex items-center gap-1.5">
+                              <p className="font-bold text-slate-900 truncate">
+                                {customer.name}
+                              </p>
+                              {customer.isRegisteredUser && (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                  {lang === 'mr' ? 'नोंदणीकृत' : 'Registered'}
+                                </span>
+                              )}
+                            </div>
                             {customer.email ? (
                               <p className="text-[11px] text-slate-400 truncate max-w-[200px]">
                                 {customer.email}
@@ -231,7 +238,7 @@ export default function CustomersView({
 
                       {/* Joined Date */}
                       <td className="py-3 px-4 text-slate-500 text-[11px]">
-                        {customer.joinedDate || '2026-08-12'}
+                        {customer.joinedDate || '—'}
                       </td>
 
                       {/* Actions */}

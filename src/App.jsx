@@ -1318,9 +1318,36 @@ function AppRoot() {
   // Live Firebase Synchronisation with mobile app & Firestore
   useEffect(() => {
     let isSubscribed = true;
+    let adminCustomersList = [];
+    let registeredUsersList = [];
 
-    // 1. Initial sync from Firestore for nurseries, plants, leads, orders, and ads
-    syncAllData().then(({ nurseries: fbNurseries, plants: fbPlants, leads: fbLeads, orders: fbOrders, ads: fbAds }) => {
+    const mergeAndSetCustomers = () => {
+      const byKey = new Map();
+      const normalizePhoneKey = (p) => String(p || '').replace(/\D/g, '').slice(-10);
+
+      for (const c of registeredUsersList) {
+        const isCustomer = c.role === 'customer' || String(c.id || '').startsWith('cust_');
+        if (!isCustomer) continue;
+        const key = normalizePhoneKey(c.phone) || c.id;
+        byKey.set(key, c);
+      }
+
+      for (const c of adminCustomersList) {
+        const key = normalizePhoneKey(c.phone) || c.id;
+        const existing = byKey.get(key);
+        byKey.set(key, existing ? { ...existing, ...c } : c);
+      }
+
+      const merged = Array.from(byKey.values()).sort((a, b) => {
+        const dateA = b.lastLoginAt || b.joinedDate || '';
+        const dateB = a.lastLoginAt || a.joinedDate || '';
+        return String(dateA).localeCompare(String(dateB));
+      });
+      setCustomers(merged);
+    };
+
+    // 1. Initial sync from Firestore for nurseries, plants, leads, orders, ads, customers, and registered users
+    syncAllData().then(({ nurseries: fbNurseries, plants: fbPlants, leads: fbLeads, orders: fbOrders, ads: fbAds, customers: fbCustomers, users: fbUsers }) => {
       if (!isSubscribed) return;
       if (fbNurseries && Array.isArray(fbNurseries)) {
         setNurseries(fbNurseries);
@@ -1337,14 +1364,24 @@ function AppRoot() {
       if (fbAds && Array.isArray(fbAds) && fbAds.length > 0) {
         setAds(fbAds);
       }
+      if (Array.isArray(fbCustomers)) {
+        adminCustomersList = fbCustomers;
+      }
+      if (Array.isArray(fbUsers)) {
+        registeredUsersList = fbUsers;
+      }
+      if (adminCustomersList.length > 0 || registeredUsersList.length > 0) {
+        mergeAndSetCustomers();
+      }
     }).catch(err => console.warn('Initial Firestore sync error:', err));
 
-    // 2. Real-time subscriptions for nurseries, plants, leads, orders, customers, and ads
+    // 2. Real-time subscriptions for nurseries, plants, leads, orders, customers, users, and ads
     let unsubNurseries = () => {};
     let unsubPlants = () => {};
     let unsubLeads = () => {};
     let unsubOrders = () => {};
     let unsubCustomers = () => {};
+    let unsubUsers = () => {};
     let unsubAds = () => {};
 
     subscribeToCollection('nurseries', (data) => {
@@ -1372,10 +1409,22 @@ function AppRoot() {
     }).then(unsub => { if (unsub) unsubOrders = unsub; }).catch(console.warn);
 
     subscribeToCollection('customers', (data) => {
-      if (isSubscribed && Array.isArray(data) && data.length > 0) {
-        setCustomers(data);
+      if (isSubscribed && Array.isArray(data)) {
+        adminCustomersList = data;
+        if (adminCustomersList.length > 0 || registeredUsersList.length > 0) {
+          mergeAndSetCustomers();
+        }
       }
     }).then(unsub => { if (unsub) unsubCustomers = unsub; }).catch(console.warn);
+
+    subscribeToCollection('users', (data) => {
+      if (isSubscribed && Array.isArray(data)) {
+        registeredUsersList = data;
+        if (adminCustomersList.length > 0 || registeredUsersList.length > 0) {
+          mergeAndSetCustomers();
+        }
+      }
+    }).then(unsub => { if (unsub) unsubUsers = unsub; }).catch(console.warn);
 
     subscribeToCollection('ads', (data) => {
       if (isSubscribed && Array.isArray(data) && data.length > 0) {
@@ -1390,6 +1439,7 @@ function AppRoot() {
       try { unsubLeads(); } catch (e) {}
       try { unsubOrders(); } catch (e) {}
       try { unsubCustomers(); } catch (e) {}
+      try { unsubUsers(); } catch (e) {}
       try { unsubAds(); } catch (e) {}
     };
   }, []);
