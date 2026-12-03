@@ -192,14 +192,25 @@ export default function OverviewView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenCreateAd}
-          className="px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-[#1E5631] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95 shrink-0"
-        >
-          <Plus className="w-4 h-4 stroke-[3]" />
-          <span>{lang === 'mr' ? '+ जाहिरात तयार करा (Create Ad)' : '+ Create New Ad'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenAddNursery}
+            className="px-4 py-2.5 rounded-xl bg-emerald-950/35 hover:bg-emerald-950/50 text-white border border-white/25 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-95"
+          >
+            <Store className="w-4 h-4" />
+            <span>{lang === 'mr' ? '+ नवीन रोपवाटिका जोडा' : '+ Add New Nursery'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCreateAd}
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-[#1E5631] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-95"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>{lang === 'mr' ? '+ जाहिरात तयार करा (Create Ad)' : '+ Create New Ad'}</span>
+          </button>
+        </div>
       </div>
 
       {/* 6 Simple Metric Cards */}

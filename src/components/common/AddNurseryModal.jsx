@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   X, Store, MapPin, Phone, MessageSquare, Check, User, ShieldCheck, 
-  CreditCard, Loader2, AlertCircle, CheckCircle2, Sparkles, Lock, RefreshCw 
+  CreditCard, Loader2, AlertCircle, CheckCircle2, Sparkles, Lock, RefreshCw, Mail, Eye, EyeOff 
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { FALLBACK_NURSERY_IMAGE } from '../../data/mockData';
@@ -19,12 +19,16 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
     businessType: 'nursery_plants_producer',
     phone: '',
     whatsapp: '',
+    email: '',
+    password: '',
     city: '',
     address: '',
     status: 'approved',
     specialties: ['Grafted Fruit Trees', 'Indoor Plants'],
     establishedYear: new Date().getFullYear()
   });
+
+  const [showPassword, setShowPassword] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'offline'
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -52,6 +56,12 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
     } else if (cleanPhone.length !== 10) {
       errs.phone = lang === 'mr' ? 'मोबाईल नंबर फक्त १० अंकी असावा' : 'Mobile number must be exactly 10 digits';
     }
+    if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      errs.email = lang === 'mr' ? 'वैध ईमेल पत्ता टाका' : 'Enter a valid email address';
+    }
+    if (formData.password && formData.password.length < 6) {
+      errs.password = lang === 'mr' ? 'पासवर्ड किमान ६ अक्षरांचा असावा' : 'Password must be at least 6 characters';
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -72,6 +82,8 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
       phone: formData.phone.trim().startsWith('+91') ? formData.phone.trim() : `+91 ${formData.phone.trim()}`,
       ownerPhone: formData.phone.trim().startsWith('+91') ? formData.phone.trim() : `+91 ${formData.phone.trim()}`,
       whatsapp: formData.whatsapp.trim() || formData.phone.replace(/\D/g, ''),
+      email: formData.email.trim(),
+      ownerPassword: formData.password,
       city: formData.city.trim() || 'Maharashtra',
       district: formData.city.trim() || 'Maharashtra',
       address: formData.address.trim() || `${formData.city || 'Maharashtra'}, India`,
@@ -316,6 +328,60 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
               placeholder="e.g. Near Market Yard, Kupwad Road, Sangli"
               className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
             />
+          </div>
+
+          {/* Login Credentials (Email & Password) */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+            <div className="flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 text-[#1E5631]" />
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                {lang === 'mr' ? 'रोपवाटिका लॉगिन माहिती (Email & Password)' : 'Nursery Login Credentials'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  {lang === 'mr' ? 'ईमेल (Email)' : 'Email Address'}
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="nursery@example.com"
+                    className={`w-full text-xs pl-8 pr-3 py-2.5 rounded-xl border bg-white ${errors.email ? 'border-rose-400 bg-rose-50' : 'border-slate-200'} focus:outline-none focus:ring-2 focus:ring-[#2E7D32]`}
+                  />
+                </div>
+                {errors.email && <p className="text-[11px] text-rose-500 mt-1">{errors.email}</p>}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  {lang === 'mr' ? 'पासवर्ड (Password)' : 'Password'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder={lang === 'mr' ? 'किमान ६ अक्षरे' : 'Min 6 characters'}
+                    className={`w-full text-xs pl-8 pr-9 py-2.5 rounded-xl border bg-white ${errors.password ? 'border-rose-400 bg-rose-50' : 'border-slate-200'} focus:outline-none focus:ring-2 focus:ring-[#2E7D32]`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(prev => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+                {errors.password && <p className="text-[11px] text-rose-500 mt-1">{errors.password}</p>}
+              </div>
+            </div>
           </div>
 
           {/* ============================================================== */}

@@ -32,6 +32,7 @@ import {
   syncAllData,
   subscribeToCollection,
   saveNurseryToFirestore,
+  saveNurseryOwnerUserToFirestore,
   updateNurseryInFirestore,
   deleteNurseryFromFirestore,
   addPlantToFirestore,
@@ -463,28 +464,35 @@ function DashboardContent({
     const now = new Date();
     const trialEnd = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
     const isApproved = newNurseryData.status === 'approved';
+    const { ownerPassword, ...cleanNurseryData } = newNurseryData;
 
     const newEntry = {
-      ...newNurseryData,
-      id: newNurseryData.id || `nursery-${Date.now()}`,
-      status: isApproved ? 'approved' : (newNurseryData.status || 'trial'),
+      ...cleanNurseryData,
+      id: cleanNurseryData.id || `nursery-${Date.now()}`,
+      status: isApproved ? 'approved' : (cleanNurseryData.status || 'trial'),
       verified: isApproved,
       isActive: true,
       isTrialActive: !isApproved,
       isTrialExpired: false,
-      trialStartDate: newNurseryData.trialStartDate || now.toISOString(),
-      trialEndDate: newNurseryData.trialEndDate || trialEnd.toISOString(),
+      trialStartDate: cleanNurseryData.trialStartDate || now.toISOString(),
+      trialEndDate: cleanNurseryData.trialEndDate || trialEnd.toISOString(),
       trialDaysTotal: 3,
       trialExtensionsCount: 0,
       trialDaysLeft: 3,
       subscriptionPlan: isApproved ? 'paid_annual' : 'free_trial_3d',
       subscriptionStatus: isApproved ? 'active' : 'trial',
       isSubscriptionApproved: isApproved,
-      registrationDate: newNurseryData.registrationDate || now.toISOString().split('T')[0]
+      registrationDate: cleanNurseryData.registrationDate || now.toISOString().split('T')[0]
     };
 
     setNurseries(prev => [newEntry, ...prev]);
     saveNurseryToFirestore(newEntry).catch(console.warn);
+    if (cleanNurseryData.email || ownerPassword || cleanNurseryData.phone) {
+      saveNurseryOwnerUserToFirestore(newEntry, {
+        email: cleanNurseryData.email,
+        password: ownerPassword
+      }).catch(console.warn);
+    }
 
     showToast({
       type: 'success',

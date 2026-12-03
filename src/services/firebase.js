@@ -1078,6 +1078,46 @@ export async function deleteOrderFromFirestore(orderId) {
 }
 
 /**
+ * Save Nursery Owner login account (`nurseryAdmin`) to Firestore `users` collection
+ */
+export async function saveNurseryOwnerUserToFirestore(nursery, credentials = {}) {
+  if (!nursery?.id) return false;
+  const ts = Date.now();
+  const ownerId = `owner_${ts}`;
+  const cleanPhone = String(nursery.phone || nursery.ownerPhone || '').replace(/\D/g, '').slice(-10);
+  const nowIso = new Date().toISOString();
+
+  const payload = sanitizePayload({
+    uid: ownerId,
+    id: ownerId,
+    assignedNurseryId: nursery.id,
+    nurseryName: nursery.name || nursery.nurseryName || '',
+    name: nursery.ownerName || nursery.owner || '',
+    phone: cleanPhone,
+    email: String(credentials.email || nursery.email || '').trim(),
+    ...(credentials.password ? { password: credentials.password } : {}),
+    city: nursery.city || '',
+    district: nursery.district || '',
+    role: 'nurseryAdmin',
+    roleDisplay: 'उत्पादक / रोपवाटिका चालक (Producer)',
+    isOnline: false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    lastLoginAt: nowIso,
+    lastActiveAt: nowIso
+  });
+
+  const fb = await getFirebase();
+  if (fb && fb.db && fb.setDoc) {
+    try {
+      await fb.setDoc(fb.doc(fb.db, 'users', ownerId), payload, { merge: true });
+      return true;
+    } catch (err) {}
+  }
+  return await saveDocumentViaRest('users', ownerId, payload);
+}
+
+/**
  * Save Customer to Firestore
  */
 export async function saveCustomerToFirestore(customer) {
