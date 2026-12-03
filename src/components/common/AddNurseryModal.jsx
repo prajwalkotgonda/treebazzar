@@ -124,23 +124,27 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
     e.preventDefault();
     if (!validate()) return;
 
-    // If Razorpay Online Payment selected: trigger Razorpay Standard Checkout
-    if (paymentMethod === 'razorpay') {
+    // If Razorpay Online Payment selected (₹100 standard or ₹1 testing): trigger Razorpay Standard Checkout
+    if (paymentMethod === 'razorpay' || paymentMethod === 'razorpay_test') {
+      const chargeAmount = paymentMethod === 'razorpay_test' ? 1 : 100;
       setIsProcessingPayment(true);
       setPaymentError(null);
       setIsAuthFailed(false);
 
       await initiateRazorpayCheckout({
-        amountInRupees: 100,
+        amountInRupees: chargeAmount,
         nurseryName: formData.name.trim(),
         ownerName: formData.ownerName.trim(),
         phone: formData.phone.trim(),
-        description: 'TreeBazzar Nursery Registration Fee (₹100)',
+        email: formData.email.trim(),
+        description: paymentMethod === 'razorpay_test'
+          ? 'TreeBazzar Nursery Registration Test (₹1)'
+          : 'TreeBazzar Nursery Registration Fee (₹100)',
         onSuccess: (paymentResult) => {
           setIsProcessingPayment(false);
           setPaymentSuccessData(paymentResult);
 
-          const newNursery = buildNurseryObject(paymentResult);
+          const newNursery = buildNurseryObject({ ...paymentResult, amount: chargeAmount });
           onAddNursery(newNursery);
 
           setTimeout(() => {
@@ -411,23 +415,23 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
                   </div>
                 </div>
 
-                {/* ₹100 Price Badge */}
+                {/* Price Badge */}
                 <div className="text-right shrink-0 bg-white px-3 py-1.5 rounded-xl border border-emerald-200 shadow-xs">
                   <div className="text-lg font-black text-[#1E5631] leading-none">
-                    ₹100
+                    {paymentMethod === 'razorpay_test' ? '₹1' : paymentMethod === 'offline' ? '₹0' : '₹100'}
                   </div>
                   <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
-                    One-time
+                    {paymentMethod === 'razorpay_test' ? 'Test Pay' : paymentMethod === 'offline' ? 'Free Trial' : 'One-time'}
                   </div>
                 </div>
               </div>
 
               {/* Payment Mode Selection */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                 {/* 1. Razorpay Option (Selected by default) */}
                 <label 
                   onClick={() => setPaymentMethod('razorpay')}
-                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
                     paymentMethod === 'razorpay'
                       ? 'border-[#2E7D32] bg-white ring-2 ring-[#2E7D32]/20 font-bold text-slate-900 shadow-sm'
                       : 'border-slate-200 bg-white/60 text-slate-600 hover:bg-white'
@@ -442,20 +446,47 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
                     className="accent-[#1E5631] w-3.5 h-3.5"
                   />
                   <div className="truncate">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <span>{lang === 'mr' ? 'Razorpay ऑनलाइन पेमेंट' : 'Pay ₹100 via Razorpay'}</span>
+                    <div className="flex items-center gap-1 truncate">
+                      <span>{lang === 'mr' ? 'Razorpay ₹१००' : 'Pay ₹100'}</span>
                       <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
                     </div>
                     <span className="text-[10px] font-normal text-slate-500 block truncate">
-                      UPI, GPay, PhonePe, Cards, Netbanking
+                      UPI, Cards, Netbanking
                     </span>
                   </div>
                 </label>
 
-                {/* 2. Offline / Admin Direct Option */}
+                {/* 2. ₹1 Testing Payment Option */}
+                <label 
+                  onClick={() => setPaymentMethod('razorpay_test')}
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                    paymentMethod === 'razorpay_test'
+                      ? 'border-amber-500 bg-white ring-2 ring-amber-400/25 font-bold text-slate-900 shadow-sm'
+                      : 'border-slate-200 bg-white/60 text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="razorpay_test"
+                    checked={paymentMethod === 'razorpay_test'}
+                    onChange={() => setPaymentMethod('razorpay_test')}
+                    className="accent-amber-600 w-3.5 h-3.5"
+                  />
+                  <div className="truncate">
+                    <div className="flex items-center gap-1 truncate">
+                      <span>{lang === 'mr' ? 'टेस्टिंग (₹१)' : 'Test Pay (₹1)'}</span>
+                    </div>
+                    <span className="text-[10px] font-normal text-slate-500 block truncate">
+                      Razorpay ₹1 Testing
+                    </span>
+                  </div>
+                </label>
+
+                {/* 3. Offline / Free Trial Testing Option */}
                 <label 
                   onClick={() => setPaymentMethod('offline')}
-                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
                     paymentMethod === 'offline'
                       ? 'border-[#2E7D32] bg-white ring-2 ring-[#2E7D32]/20 font-bold text-slate-900 shadow-sm'
                       : 'border-slate-200 bg-white/60 text-slate-600 hover:bg-white'
@@ -470,9 +501,9 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
                     className="accent-[#1E5631] w-3.5 h-3.5"
                   />
                   <div className="truncate">
-                    <span>{lang === 'mr' ? 'थेट नोंदणी (नंतर भरा / रोख)' : 'Register without Online Pay'}</span>
+                    <span>{lang === 'mr' ? 'मोफत ट्रायल / टेस्ट' : 'Free Trial / Test'}</span>
                     <span className="text-[10px] font-normal text-slate-500 block truncate">
-                      Admin / Offline cash verification
+                      {lang === 'mr' ? 'विना पेमेंट थेट नोंदणी' : 'No Payment (3-Day Trial)'}
                     </span>
                   </div>
                 </label>
@@ -522,7 +553,7 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
               {lang === 'mr' ? 'रद्द करा' : 'Cancel'}
             </button>
 
-            {paymentMethod === 'razorpay' ? (
+            {(paymentMethod === 'razorpay' || paymentMethod === 'razorpay_test') ? (
               <button
                 type="submit"
                 disabled={isProcessingPayment}
@@ -536,7 +567,11 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
                 ) : (
                   <>
                     <CreditCard className="w-4 h-4 text-emerald-300" />
-                    <span>{lang === 'mr' ? '₹१०० भरा आणि नोंदणी करा (Razorpay)' : 'Pay ₹100 & Register (Razorpay)'}</span>
+                    <span>
+                      {paymentMethod === 'razorpay_test'
+                        ? (lang === 'mr' ? '₹१ टेस्ट पेमेंट व नोंदणी (Razorpay)' : 'Test Pay ₹1 & Register (Razorpay)')
+                        : (lang === 'mr' ? '₹१०० भरा आणि नोंदणी करा (Razorpay)' : 'Pay ₹100 & Register (Razorpay)')}
+                    </span>
                   </>
                 )}
               </button>

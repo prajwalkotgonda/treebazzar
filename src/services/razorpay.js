@@ -1,6 +1,7 @@
 // Razorpay Standard Web Checkout Service
 // Uses VITE_RAZORPAY_KEY_ID on client; RAZORPAY_KEY_SECRET stays strictly on backend.
 
+const DEFAULT_RAZORPAY_KEY_ID = 'rzp_live_U4l4mDEZs0vGvu';
 const RAZORPAY_CHECKOUT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
 /**
@@ -103,7 +104,7 @@ export async function initiateRazorpayCheckout({
   onDismiss
 }) {
   try {
-    const keyId = import.meta.env.VITE_RAZORPAY_KEY_ID;
+    const keyId = import.meta.env.VITE_RAZORPAY_KEY_ID || DEFAULT_RAZORPAY_KEY_ID;
     if (!keyId) {
       throw new Error('VITE_RAZORPAY_KEY_ID is not configured in environment variables.');
     }
