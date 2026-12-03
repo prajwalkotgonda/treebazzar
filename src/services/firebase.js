@@ -408,19 +408,24 @@ export function normalizeCustomerUser(data, docId) {
     joinedDate = String(data.lastLoginAt).slice(0, 10);
   }
 
+  const isNurseryOwner = data.role === 'nurseryAdmin' || id.startsWith('owner_');
+  const userType = isNurseryOwner ? 'nurseryAdmin' : 'customer';
+
   return {
     ...safeData,
     id,
-    name: data.name || data.customerName || 'Customer',
+    name: data.name || data.customerName || (isNurseryOwner ? (data.nurseryName || 'Nursery Owner') : 'Customer'),
     phone: String(data.phone || data.mobile || '').trim(),
     city: data.city || data.district || '',
     address: data.address || [data.city, data.district].filter(Boolean).join(', '),
     email: data.email || '',
-    role: data.role || 'customer',
+    role: data.role || userType,
+    userType,
+    nurseryName: data.nurseryName || '',
     joinedDate,
     lastLoginAt: data.lastLoginAt || data.lastActiveAt || '',
     isOnline: Boolean(data.isOnline),
-    isRegisteredUser: id.startsWith('cust_') || data.role === 'customer',
+    isRegisteredUser: id.startsWith('cust_') || id.startsWith('owner_') || data.role === 'customer' || data.role === 'nurseryAdmin',
   };
 }
 
@@ -1121,7 +1126,8 @@ export async function saveNurseryOwnerUserToFirestore(nursery, credentials = {})
  * Save Customer to Firestore
  */
 export async function saveCustomerToFirestore(customer) {
-  const targetCol = String(customer.id || '').startsWith('cust_') ? 'users' : 'customers';
+  const idStr = String(customer.id || '');
+  const targetCol = (idStr.startsWith('cust_') || idStr.startsWith('owner_')) ? 'users' : 'customers';
   const payload = sanitizePayload({
     ...customer,
     updatedAt: new Date().toISOString()
@@ -1140,7 +1146,8 @@ export async function saveCustomerToFirestore(customer) {
  * Delete Customer from Firestore
  */
 export async function deleteCustomerFromFirestore(customerId) {
-  const targetCol = String(customerId || '').startsWith('cust_') ? 'users' : 'customers';
+  const idStr = String(customerId || '');
+  const targetCol = (idStr.startsWith('cust_') || idStr.startsWith('owner_')) ? 'users' : 'customers';
   const fb = await getFirebase();
   if (fb && fb.db && fb.deleteDoc) {
     try {

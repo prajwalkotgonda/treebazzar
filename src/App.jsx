@@ -1334,16 +1334,19 @@ function AppRoot() {
       const normalizePhoneKey = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 
       for (const c of registeredUsersList) {
-        const isCustomer = c.role === 'customer' || String(c.id || '').startsWith('cust_');
-        if (!isCustomer) continue;
-        const key = normalizePhoneKey(c.phone) || c.id;
-        byKey.set(key, c);
+        const isNurseryOwner = c.role === 'nurseryAdmin' || c.userType === 'nurseryAdmin' || String(c.id || '').startsWith('owner_');
+        const isCustomer = c.role === 'customer' || c.userType === 'customer' || String(c.id || '').startsWith('cust_');
+        if (!isCustomer && !isNurseryOwner) continue;
+        const userType = isNurseryOwner ? 'nurseryAdmin' : 'customer';
+        const key = `${userType}:${normalizePhoneKey(c.phone) || c.id}`;
+        byKey.set(key, { ...c, userType });
       }
 
       for (const c of adminCustomersList) {
-        const key = normalizePhoneKey(c.phone) || c.id;
+        const userType = c.userType || (c.role === 'nurseryAdmin' ? 'nurseryAdmin' : 'customer');
+        const key = `${userType}:${normalizePhoneKey(c.phone) || c.id}`;
         const existing = byKey.get(key);
-        byKey.set(key, existing ? { ...existing, ...c } : c);
+        byKey.set(key, existing ? { ...existing, ...c, userType } : { ...c, userType });
       }
 
       const merged = Array.from(byKey.values()).sort((a, b) => {

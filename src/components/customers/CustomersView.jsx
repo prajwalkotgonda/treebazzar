@@ -22,12 +22,25 @@ export default function CustomersView({
 
   const [localSearch, setLocalSearch] = useState('');
   const [selectedCity, setSelectedCity] = useState('all');
+  const [roleFilter, setRoleFilter] = useState('all'); // 'all' | 'customer' | 'nurseryAdmin'
 
   // Modals state
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
   const [viewingCustomer, setViewingCustomer] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(null);
+
+  const isOwnerRecord = (c) => c?.userType === 'nurseryAdmin' || c?.role === 'nurseryAdmin' || String(c?.id || '').startsWith('owner_');
+
+  const roleCounts = useMemo(() => {
+    let owners = 0;
+    let buyers = 0;
+    for (const c of customers) {
+      if (isOwnerRecord(c)) owners++;
+      else buyers++;
+    }
+    return { all: customers.length, customer: buyers, nurseryAdmin: owners };
+  }, [customers]);
 
   // Available cities dynamically extracted from actual customers
   const availableCities = useMemo(() => {
@@ -40,25 +53,30 @@ export default function CustomersView({
     const q = (localSearch || searchQuery).toLowerCase().trim();
 
     return customers.filter(customer => {
+      // 0. Role filter (All / Customer / Nursery Owner)
+      if (roleFilter === 'nurseryAdmin' && !isOwnerRecord(customer)) return false;
+      if (roleFilter === 'customer' && isOwnerRecord(customer)) return false;
+
       // 1. City filter
       if (selectedCity !== 'all' && customer.city?.toLowerCase() !== selectedCity.toLowerCase()) {
         return false;
       }
 
-      // 2. Search query (matches name, phone, address, email, city)
+      // 2. Search query (matches name, nurseryName, phone, address, email, city)
       if (q) {
         const name = (customer.name || '').toLowerCase();
+        const nurseryName = (customer.nurseryName || '').toLowerCase();
         const phone = (customer.phone || '').toLowerCase();
         const address = (customer.address || '').toLowerCase();
         const email = (customer.email || '').toLowerCase();
         const city = (customer.city || '').toLowerCase();
 
-        return name.includes(q) || phone.includes(q) || address.includes(q) || email.includes(q) || city.includes(q);
+        return name.includes(q) || nurseryName.includes(q) || phone.includes(q) || address.includes(q) || email.includes(q) || city.includes(q);
       }
 
       return true;
     });
-  }, [customers, selectedCity, localSearch, searchQuery]);
+  }, [customers, roleFilter, selectedCity, localSearch, searchQuery]);
 
   return (
     <div className="space-y-5">
@@ -85,16 +103,45 @@ export default function CustomersView({
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         
-        {/* Total Customers Count Pill */}
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#1E5631] border border-emerald-100">
-            {filteredCustomers.length} {lang === 'mr' ? 'ग्राहक' : 'Customers'}
-          </span>
-          <span className="text-slate-400 font-normal hidden md:inline">
-            {lang === 'mr' ? 'थेट व्हॉट्सॲप चॅट किंवा कॉल उपलब्ध' : 'Direct WhatsApp & Phone access'}
-          </span>
+        {/* Role Filter Pills (All / Customers / Nursery Owners) */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setRoleFilter('all')}
+            className={`px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+              roleFilter === 'all'
+                ? 'bg-[#1E5631] text-white border-[#1E5631] shadow-xs'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            {lang === 'mr' ? 'सर्व' : 'All'} ({roleCounts.all})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRoleFilter('customer')}
+            className={`px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+              roleFilter === 'customer'
+                ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                : 'bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70'
+            }`}
+          >
+            {lang === 'mr' ? 'ग्राहक (Customers)' : 'Customers'} ({roleCounts.customer})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRoleFilter('nurseryAdmin')}
+            className={`px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+              roleFilter === 'nurseryAdmin'
+                ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                : 'bg-amber-50/80 text-amber-800 border-amber-200 hover:bg-amber-100/80'
+            }`}
+          >
+            {lang === 'mr' ? 'नर्सरी मालक (Nursery Owners)' : 'Nursery Owners'} ({roleCounts.nurseryAdmin})
+          </button>
         </div>
 
         {/* City Filter & Search Bar */}
@@ -162,17 +209,25 @@ export default function CustomersView({
                             {(customer.name || 'C').charAt(0)}
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="font-bold text-slate-900 truncate">
                                 {customer.name}
                               </p>
-                              {customer.isRegisteredUser && (
-                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                                  {lang === 'mr' ? 'नोंदणीकृत' : 'Registered'}
+                              {isOwnerRecord(customer) ? (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                                  {lang === 'mr' ? 'नर्सरी मालक' : 'Nursery Owner'}
                                 </span>
-                              )}
+                              ) : customer.isRegisteredUser ? (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                  {lang === 'mr' ? 'ग्राहक (नोंदणीकृत)' : 'Customer'}
+                                </span>
+                              ) : null}
                             </div>
-                            {customer.email ? (
+                            {customer.nurseryName ? (
+                              <p className="text-[11px] font-medium text-amber-700 truncate max-w-[220px]">
+                                🌿 {customer.nurseryName}
+                              </p>
+                            ) : customer.email ? (
                               <p className="text-[11px] text-slate-400 truncate max-w-[200px]">
                                 {customer.email}
                               </p>
