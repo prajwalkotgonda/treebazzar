@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { 
-  X, Store, Check, Sparkles, Lock, Mail, Eye, EyeOff, CheckCircle2 
+  X, Store, Check, Sparkles, Lock, Mail, Eye, EyeOff, CheckCircle2, ImagePlus, Trash2, Loader2 
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { BUSINESS_TYPES } from '../../data/businessTypes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { compressAdPhoto, MAX_AD_PHOTO_FILE_SIZE } from '../../utils/adPhoto';
 
 export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities = [] }) {
   const { lang } = useLanguage();
@@ -20,12 +21,15 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
     password: '',
     city: '',
     address: '',
+    image: '',
     status: 'approved',
     specialties: ['Grafted Fruit Trees', 'Indoor Plants'],
     establishedYear: new Date().getFullYear()
   });
 
   const [showPassword, setShowPassword] = useState(false);
+  const [isCompressingImage, setIsCompressingImage] = useState(false);
+  const [imageError, setImageError] = useState('');
   const [errors, setErrors] = useState({});
 
   useBodyScrollLock(isOpen);
@@ -95,8 +99,8 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
       isSuspended: false,
       establishedYear: Number(formData.establishedYear) || 2024,
       totalPlants: 0,
-      image: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=800&auto=format&fit=crop&q=80',
-      nurseryImages: ['https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=800&auto=format&fit=crop&q=80'],
+      image: formData.image.trim() || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=800&auto=format&fit=crop&q=80',
+      nurseryImages: [formData.image.trim() || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=800&auto=format&fit=crop&q=80'],
       facilities: formData.specialties,
       specialties: formData.specialties,
       location: { latitude: 16.85, longitude: 74.58 },
@@ -106,6 +110,31 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
       createdAt: now.toISOString(),
       updatedAt: now.toISOString()
     };
+  };
+
+  const handleImageFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImageError('');
+    if (!file.type.startsWith('image/')) {
+      setImageError(lang === 'mr' ? 'कृपया वैध फोटो फाईल निवडा' : 'Please select a valid image file');
+      return;
+    }
+    if (file.size > MAX_AD_PHOTO_FILE_SIZE) {
+      setImageError(lang === 'mr' ? 'फोटो १० MB पेक्षा लहान असावा' : 'Image must be smaller than 10 MB');
+      return;
+    }
+
+    setIsCompressingImage(true);
+    try {
+      const base64 = await compressAdPhoto(file);
+      setFormData(prev => ({ ...prev, image: `data:image/jpeg;base64,${base64}` }));
+    } catch {
+      setImageError(lang === 'mr' ? 'फोटो प्रोसेस करताना अडचण आली' : 'Unable to process image');
+    } finally {
+      setIsCompressingImage(false);
+    }
   };
 
   const handleSubmit = (e) => {
@@ -270,6 +299,75 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
               placeholder="e.g. Near Market Yard, Kupwad Road, Sangli"
               className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
             />
+          </div>
+
+          {/* Nursery Photo / Image */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ImagePlus className="w-3.5 h-3.5 text-[#1E5631]" />
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                  {lang === 'mr' ? 'रोपवाटिकेचा फोटो (Image)' : 'Nursery Photo / Image'}
+                </span>
+              </div>
+              {formData.image && (
+                <button
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, image: '' }))}
+                  className="text-[11px] font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>{lang === 'mr' ? 'काढा' : 'Remove'}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              {formData.image ? (
+                <img
+                  src={formData.image}
+                  alt="Nursery preview"
+                  className="w-20 h-16 rounded-xl object-cover border border-slate-200 shrink-0 bg-white"
+                />
+              ) : (
+                <div className="w-20 h-16 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-slate-400 shrink-0">
+                  <ImagePlus className="w-5 h-5" />
+                </div>
+              )}
+
+              <div className="flex-1 space-y-2">
+                <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#2E7D32] text-xs font-bold text-slate-700 cursor-pointer transition-colors">
+                  {isCompressingImage ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1E5631]" />
+                      <span>{lang === 'mr' ? 'फोटो अपलोड होत आहे...' : 'Processing image...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus className="w-3.5 h-3.5 text-[#1E5631]" />
+                      <span>{lang === 'mr' ? 'गॅलरीतून फोटो निवडा' : 'Choose Image File'}</span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageFileChange}
+                    disabled={isCompressingImage}
+                    className="hidden"
+                  />
+                </label>
+
+                <input
+                  type="url"
+                  value={formData.image.startsWith('data:') ? '' : formData.image}
+                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                  placeholder={lang === 'mr' ? 'किंवा फोटोची URL लिंक पेस्ट करा (ऐच्छिक)' : 'Or paste image URL (optional)'}
+                  className="w-full text-[11px] px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
+                />
+              </div>
+            </div>
+
+            {imageError && <p className="text-[11px] text-rose-500 font-medium">{imageError}</p>}
           </div>
 
           {/* Login Credentials (Email & Password) */}
