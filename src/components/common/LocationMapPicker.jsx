@@ -18,6 +18,37 @@ const PIN_ICON = L.divIcon({
   iconAnchor: [0, 0],
 });
 
+function parseCoordinatesFromInput(input) {
+  const text = String(input || '').trim();
+  if (!text) return null;
+
+  // Match Google Maps URLs like @16.8524,74.5815 or q=16.8524,74.5815 or !3d16.85!4d74.58
+  const atMatch = text.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (atMatch) {
+    return { lat: parseFloat(atMatch[1]), lng: parseFloat(atMatch[2]) };
+  }
+  const qMatch = text.match(/[?&](?:q|ll|center)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (qMatch) {
+    return { lat: parseFloat(qMatch[1]), lng: parseFloat(qMatch[2]) };
+  }
+  const dataMatch = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (dataMatch) {
+    return { lat: parseFloat(dataMatch[1]), lng: parseFloat(dataMatch[2]) };
+  }
+
+  // Match raw coordinates: "16.8524, 74.5815" or "16.8524 74.5815"
+  const rawMatch = text.match(/^(-?\d{1,3}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)$/);
+  if (rawMatch) {
+    const lat = parseFloat(rawMatch[1]);
+    const lng = parseFloat(rawMatch[2]);
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat, lng };
+    }
+  }
+
+  return null;
+}
+
 export default function LocationMapPicker({
   latitude,
   longitude,
@@ -31,6 +62,7 @@ export default function LocationMapPicker({
   const markerRef = useRef(null);
 
   const [searchText, setSearchText] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isReverseGeocoding, setIsReverseGeocoding] = useState(false);
@@ -43,19 +75,28 @@ export default function LocationMapPicker({
     setIsReverseGeocoding(true);
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${nextLat}&lon=${nextLng}&accept-language=en`,
-        { headers: { Accept: 'application/json' } }
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${nextLat}&longitude=${nextLng}&localityLanguage=en`
       );
       if (!res.ok) return;
       const data = await res.json();
-      if (data?.display_name) {
-        const addr = data.address || {};
-        const detectedCity =
-          addr.city || addr.town || addr.village || addr.county || addr.state_district || '';
+      const parts = Array.from(
+        new Set(
+          [
+            data.locality,
+            data.city,
+            data.principalSubdivision,
+            data.postcode,
+            data.countryName,
+          ].filter(Boolean)
+        )
+      );
+      const formattedAddress = parts.join(', ');
+      const detectedCity = data.city || data.locality || '';
+      if (formattedAddress) {
         onLocationChange?.({
           latitude: Number(nextLat.toFixed(6)),
           longitude: Number(nextLng.toFixed(6)),
-          address: data.display_name,
+          address: formattedAddress,
           detectedCity,
         });
       }
@@ -66,14 +107,18 @@ export default function LocationMapPicker({
     }
   };
 
-  const updatePoint = (nextLat, nextLng, shouldReverse = true) => {
+  const updatePoint = (nextLat, nextLng, shouldReverse = true, zoomLevel = null) => {
     const fixedLat = Number(nextLat.toFixed(6));
     const fixedLng = Number(nextLng.toFixed(6));
     if (markerRef.current) {
       markerRef.current.setLatLng([fixedLat, fixedLng]);
     }
     if (mapRef.current) {
-      mapRef.current.panTo([fixedLat, fixedLng]);
+      if (zoomLevel) {
+        mapRef.current.setView([fixedLat, fixedLng], zoomLevel);
+      } else {
+        mapRef.current.panTo([fixedLat, fixedLng]);
+      }
     }
     onLocationChange?.({ latitude: fixedLat, longitude: fixedLng });
     if (shouldReverse) {
@@ -125,34 +170,69 @@ export default function LocationMapPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const selectResult = (hit) => {
+    setSearchResults([]);
+    setMapError('');
+    const formatted = [hit.name, hit.admin2, hit.admin1, hit.country].filter(Boolean).join(', ');
+    updatePoint(hit.latitude, hit.longitude, false, 15);
+    onLocationChange?.({
+      latitude: Number(hit.latitude.toFixed(6)),
+      longitude: Number(hit.longitude.toFixed(6)),
+      address: formatted,
+      detectedCity: hit.name || hit.admin2 || '',
+    });
+  };
+
   const handleSearch = async () => {
     const query = searchText.trim();
     if (!query) return;
-    setIsSearching(true);
     setMapError('');
+    setSearchResults([]);
+
+    // 1. Direct coordinate or Google Maps URL support
+    const parsedCoords = parseCoordinatesFromInput(query);
+    if (parsedCoords) {
+      updatePoint(parsedCoords.lat, parsedCoords.lng, true, 16);
+      return;
+    }
+
+    setIsSearching(true);
     try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(query)}`,
-        { headers: { Accept: 'application/json' } }
-      );
-      const results = await res.json();
-      if (Array.isArray(results) && results.length > 0) {
-        const hit = results[0];
-        const nextLat = parseFloat(hit.lat);
-        const nextLng = parseFloat(hit.lon);
-        if (mapRef.current) {
-          mapRef.current.setView([nextLat, nextLng], 15);
+      const queryVariants = [query];
+      if (query.includes(',')) {
+        const firstPart = query.split(',')[0].trim();
+        if (firstPart) queryVariants.push(firstPart);
+      }
+
+      let found = [];
+      for (const q of queryVariants) {
+        const res = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en&format=json`
+        );
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (Array.isArray(data.results) && data.results.length > 0) {
+          // Prioritize India results first
+          found = [...data.results].sort((a, b) => {
+            const aIn = a.country_code === 'IN' ? 0 : 1;
+            const bIn = b.country_code === 'IN' ? 0 : 1;
+            return aIn - bIn;
+          });
+          break;
         }
-        if (markerRef.current) {
-          markerRef.current.setLatLng([nextLat, nextLng]);
+      }
+
+      if (found.length > 0) {
+        selectResult(found[0]);
+        if (found.length > 1) {
+          setSearchResults(found.slice(0, 5));
         }
-        onLocationChange?.({
-          latitude: Number(nextLat.toFixed(6)),
-          longitude: Number(nextLng.toFixed(6)),
-          address: hit.display_name || address,
-        });
       } else {
-        setMapError(lang === 'mr' ? 'ठिकाण सापडले नाही. मॅपवर क्लिक करून पिन करा.' : 'Place not found. Click directly on the map to pin.');
+        setMapError(
+          lang === 'mr'
+            ? 'ठिकाण सापडले नाही. गावाचे/शहराचे नाव टाका किंवा मॅपवर क्लिक करून पिन करा.'
+            : 'Place not found. Try a city/village name, paste Google Maps coordinates, or click on the map.'
+        );
       }
     } catch {
       setMapError(lang === 'mr' ? 'लोकेशन शोधता आले नाही.' : 'Could not search location.');
@@ -168,15 +248,11 @@ export default function LocationMapPicker({
     }
     setIsLocating(true);
     setMapError('');
+    setSearchResults([]);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setIsLocating(false);
-        const nextLat = pos.coords.latitude;
-        const nextLng = pos.coords.longitude;
-        if (mapRef.current) {
-          mapRef.current.setView([nextLat, nextLng], 16);
-        }
-        updatePoint(nextLat, nextLng, true);
+        updatePoint(pos.coords.latitude, pos.coords.longitude, true, 16);
       },
       () => {
         setIsLocating(false);
@@ -208,32 +284,58 @@ export default function LocationMapPicker({
       </div>
 
       {/* Search Bar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void handleSearch();
+      <div className="relative">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleSearch();
+                }
+              }}
+              placeholder={
+                lang === 'mr'
+                  ? 'गाव, शहर किंवा Google Maps लिंक/कोऑर्डिनेट्स टाका...'
+                  : 'Search village/city or paste Google Maps link / coords...'
               }
-            }}
-            placeholder={lang === 'mr' ? 'गाव, शहर किंवा पत्ता शोधा (उदा. सांगली, मिरज)...' : 'Search village, city or landmark (e.g. Kupwad, Sangli)...'}
-            className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
-          />
+              className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleSearch()}
+            disabled={isSearching || !searchText.trim()}
+            className="px-3 py-2 rounded-xl bg-[#1E5631] hover:bg-[#184729] text-white text-xs font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            {isSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+            <span>{lang === 'mr' ? 'शोधा' : 'Find'}</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleSearch()}
-          disabled={isSearching || !searchText.trim()}
-          className="px-3 py-2 rounded-xl bg-[#1E5631] hover:bg-[#184729] text-white text-xs font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer shrink-0"
-        >
-          {isSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-          <span>{lang === 'mr' ? 'शोधा' : 'Find'}</span>
-        </button>
+
+        {searchResults.length > 0 && (
+          <div className="mt-1.5 rounded-xl border border-slate-200 bg-white shadow-md divide-y divide-slate-100 overflow-hidden">
+            {searchResults.map((hit) => (
+              <button
+                key={`${hit.id || hit.latitude}-${hit.longitude}`}
+                type="button"
+                onClick={() => selectResult(hit)}
+                className="w-full text-left px-3 py-2 text-xs hover:bg-emerald-50 flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="font-semibold text-slate-800 truncate">
+                  {[hit.name, hit.admin2, hit.admin1, hit.country].filter(Boolean).join(', ')}
+                </span>
+                <span className="text-[10px] text-emerald-700 font-bold shrink-0">
+                  {lang === 'mr' ? 'निवडा' : 'Pin'}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Interactive Map */}
