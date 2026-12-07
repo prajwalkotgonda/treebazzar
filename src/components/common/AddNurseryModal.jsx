@@ -6,6 +6,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { BUSINESS_TYPES } from '../../data/businessTypes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { compressAdPhoto, MAX_AD_PHOTO_FILE_SIZE } from '../../utils/adPhoto';
+import LocationMapPicker from './LocationMapPicker';
 
 export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities = [] }) {
   const { lang } = useLanguage();
@@ -21,6 +22,8 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
     password: '',
     city: '',
     address: '',
+    latitude: 16.8524,
+    longitude: 74.5815,
     image: '',
     status: 'approved',
     specialties: ['Grafted Fruit Trees', 'Indoor Plants'],
@@ -103,7 +106,14 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
       nurseryImages: [formData.image.trim() || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=800&auto=format&fit=crop&q=80'],
       facilities: formData.specialties,
       specialties: formData.specialties,
-      location: { latitude: 16.85, longitude: 74.58 },
+      latitude: Number(formData.latitude) || 16.8524,
+      longitude: Number(formData.longitude) || 74.5815,
+      location: {
+        latitude: Number(formData.latitude) || 16.8524,
+        longitude: Number(formData.longitude) || 74.5815
+      },
+      gpsCoords: `${Number(formData.latitude) || 16.8524}, ${Number(formData.longitude) || 74.5815}`,
+      googleMapsUrl: `https://maps.google.com/?q=${Number(formData.latitude) || 16.8524},${Number(formData.longitude) || 74.5815}`,
       paymentStatus: 'trial',
       paymentAmount: 0,
       paymentMethod: 'free_trial',
@@ -287,19 +297,23 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
             </div>
           </div>
 
-          {/* Full Address */}
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-              {lang === 'mr' ? 'संपूर्ण पत्ता' : 'Full Address'}
-            </label>
-            <input
-              type="text"
-              value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="e.g. Near Market Yard, Kupwad Road, Sangli"
-              className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
-            />
-          </div>
+          {/* Pinpoint Location Map (replaces plain Full Address) */}
+          <LocationMapPicker
+            latitude={formData.latitude}
+            longitude={formData.longitude}
+            address={formData.address}
+            lang={lang}
+            onLocationChange={({ latitude: nextLat, longitude: nextLng, address: nextAddr, detectedCity }) => {
+              setFormData(prev => ({
+                ...prev,
+                latitude: nextLat,
+                longitude: nextLng,
+                ...(nextAddr ? { address: nextAddr } : {}),
+                ...(!prev.city.trim() && detectedCity ? { city: detectedCity } : {}),
+              }));
+            }}
+            onAddressChange={(nextAddr) => setFormData(prev => ({ ...prev, address: nextAddr }))}
+          />
 
           {/* Nursery Photo / Image */}
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5">
