@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
-  X, Store, Check, Sparkles, Lock, Phone, Eye, EyeOff, CheckCircle2, ImagePlus, Trash2, Loader2 
+  X, Store, Check, Sparkles, Lock, Phone, Eye, EyeOff, CheckCircle2, ImagePlus, Trash2, Loader2, AlertTriangle 
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { BUSINESS_TYPES } from '../../data/businessTypes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { compressAdPhoto, MAX_AD_PHOTO_FILE_SIZE } from '../../utils/adPhoto';
 
-export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities = [] }) {
+export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities = [], existingNurseries = [] }) {
   const { lang } = useLanguage();
 
   const [formData, setFormData] = useState({
@@ -34,6 +34,44 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
 
   useBodyScrollLock(isOpen);
 
+  const normalizeName = (val) => String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const normalizePhone10 = (val) => {
+    const digits = String(val || '').replace(/\D/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  };
+
+  const duplicateMatch = useMemo(() => {
+    if (!existingNurseries || existingNurseries.length === 0) return null;
+    const enteredName = normalizeName(formData.name);
+    const enteredNameMr = normalizeName(formData.nameMr);
+    const enteredPhone = normalizePhone10(formData.phone);
+    const enteredLoginPhone = normalizePhone10(formData.loginPhone);
+
+    for (const nursery of existingNurseries) {
+      const existingNames = [nursery.name, nursery.nurseryName, nursery.nameMr]
+        .map(normalizeName)
+        .filter(Boolean);
+      const existingPhones = [nursery.phone, nursery.ownerPhone, nursery.whatsapp, nursery.loginPhone]
+        .map(normalizePhone10)
+        .filter((p) => p.length === 10);
+
+      const nameMatched =
+        (enteredName && existingNames.includes(enteredName)) ||
+        (enteredNameMr && existingNames.includes(enteredNameMr));
+      const contactPhoneMatched = enteredPhone.length === 10 && existingPhones.includes(enteredPhone);
+      const loginPhoneMatched = enteredLoginPhone.length === 10 && existingPhones.includes(enteredLoginPhone);
+
+      if (nameMatched || contactPhoneMatched || loginPhoneMatched) {
+        return {
+          nursery,
+          nameMatched,
+          contactPhoneMatched,
+          loginPhoneMatched
+        };
+      }
+    }
+    return null;
+  }, [existingNurseries, formData.name, formData.nameMr, formData.phone, formData.loginPhone]);
 
   if (!isOpen) return null;
 
@@ -56,6 +94,17 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
     }
     if (formData.password && formData.password.length < 6) {
       errs.password = lang === 'mr' ? 'पासवर्ड किमान ६ अक्षरांचा असावा' : 'Password must be at least 6 characters';
+    }
+    if (duplicateMatch) {
+      if (duplicateMatch.nameMatched) {
+        errs.name = lang === 'mr' ? 'या नावाची रोपवाटिका आधीच नोंदणीकृत आहे' : 'A nursery with this name is already registered';
+      }
+      if (duplicateMatch.contactPhoneMatched) {
+        errs.phone = lang === 'mr' ? 'हा मोबाईल नंबर आधीच नोंदणीकृत आहे' : 'This mobile number is already registered';
+      }
+      if (duplicateMatch.loginPhoneMatched) {
+        errs.loginPhone = lang === 'mr' ? 'हा लॉगिन मोबाईल नंबर आधीच नोंदणीकृत आहे' : 'This login mobile number is already registered';
+      }
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -175,6 +224,23 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+          {duplicateMatch && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 flex items-start gap-2.5 text-xs">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-extrabold">
+                  {lang === 'mr'
+                    ? 'ही रोपवाटिका आधीच नोंदणीकृत आहे!'
+                    : 'This nursery is already registered!'}
+                </p>
+                <p className="text-[11px] text-rose-700 mt-0.5">
+                  {duplicateMatch.nursery.name || duplicateMatch.nursery.nurseryName}
+                  {duplicateMatch.nursery.city ? ` (${duplicateMatch.nursery.city})` : ''}
+                  {duplicateMatch.nursery.phone ? ` • ${duplicateMatch.nursery.phone}` : ''}
+                </p>
+              </div>
+            </div>
+          )}
           
           {/* Nursery Name English & Marathi */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -474,6 +540,18 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
             </div>
           </div>
 
+          {/* Duplicate Warning above Actions */}
+          {duplicateMatch && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>
+                {lang === 'mr'
+                  ? `आधीच नोंदणीकृत: "${duplicateMatch.nursery.name || duplicateMatch.nursery.nurseryName}" (${duplicateMatch.nursery.phone || duplicateMatch.nursery.city || ''})`
+                  : `Already registered: "${duplicateMatch.nursery.name || duplicateMatch.nursery.nurseryName}" (${duplicateMatch.nursery.phone || duplicateMatch.nursery.city || ''})`}
+              </span>
+            </div>
+          )}
+
           {/* Submit & Cancel Actions */}
           <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
             <button
@@ -486,7 +564,8 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
 
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-[#1E5631] hover:bg-[#184729] text-white text-xs font-bold shadow-md shadow-emerald-950/20 transition-all flex items-center gap-2 cursor-pointer"
+              disabled={Boolean(duplicateMatch)}
+              className="px-5 py-2.5 rounded-xl bg-[#1E5631] hover:bg-[#184729] text-white text-xs font-bold shadow-md shadow-emerald-950/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Check className="w-4 h-4 text-emerald-300" />
               <span>{lang === 'mr' ? 'रोपवाटिका जोडा (३ दिवस मोफत ट्रायल)' : 'Register Nursery (Free Trial)'}</span>

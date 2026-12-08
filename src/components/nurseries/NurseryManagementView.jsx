@@ -982,6 +982,7 @@ export default function NurseryManagementView({
         onClose={() => setAddNurseryOpen(false)}
         onAddNursery={onAddNursery}
         cities={citiesProp}
+        existingNurseries={nurseries}
       />
 
       {/* 2. Edit Nursery Modal */}

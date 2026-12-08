@@ -128,6 +128,7 @@ export default function LandingPage({
         onClose={() => setRegisterModalOpen(false)}
         onAddNursery={handleRegisterNurserySubmit}
         cities={cities}
+        existingNurseries={nurseries}
       />
 
       {/* Nursery Details Modal */}

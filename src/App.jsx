@@ -461,6 +461,31 @@ function DashboardContent({
   };
 
   const handleAddNursery = (newNurseryData) => {
+    const normName = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const normPhone = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+    const incomingName = normName(newNurseryData.name || newNurseryData.nurseryName);
+    const incomingPhone = normPhone(newNurseryData.phone || newNurseryData.ownerPhone);
+    const incomingLoginPhone = normPhone(newNurseryData.loginPhone);
+
+    const existingDuplicate = nurseries.find((n) => {
+      const nNames = [n.name, n.nurseryName, n.nameMr].map(normName).filter(Boolean);
+      const nPhones = [n.phone, n.ownerPhone, n.whatsapp, n.loginPhone].map(normPhone).filter((p) => p.length === 10);
+      const nameMatched = incomingName && nNames.includes(incomingName);
+      const phoneMatched =
+        (incomingPhone.length === 10 && nPhones.includes(incomingPhone)) ||
+        (incomingLoginPhone.length === 10 && nPhones.includes(incomingLoginPhone));
+      return nameMatched || phoneMatched;
+    });
+
+    if (existingDuplicate) {
+      showToast({
+        type: 'error',
+        title: lang === 'mr' ? 'ही रोपवाटिका आधीच नोंदणीकृत आहे' : 'Nursery Already Registered',
+        message: `${existingDuplicate.name || existingDuplicate.nurseryName} (${existingDuplicate.phone || existingDuplicate.city || ''})`
+      });
+      return;
+    }
+
     const now = new Date();
     const trialEnd = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
     const isApproved = newNurseryData.status === 'approved';
@@ -1088,6 +1113,7 @@ function DashboardContent({
             onClose={() => setAddNurseryModalOpen(false)}
             onAddNursery={handleAddNursery}
             cities={cities}
+            existingNurseries={nurseries}
           />
         )}
 
