@@ -12,7 +12,6 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
 
   const [formData, setFormData] = useState({
     name: '',
-    nameMr: '',
     ownerName: '',
     businessType: 'nursery_plants_producer',
     phone: '',
@@ -43,7 +42,6 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
   const duplicateMatch = useMemo(() => {
     if (!existingNurseries || existingNurseries.length === 0) return null;
     const enteredName = normalizeName(formData.name);
-    const enteredNameMr = normalizeName(formData.nameMr);
     const enteredPhone = normalizePhone10(formData.phone);
     const enteredLoginPhone = normalizePhone10(formData.loginPhone);
 
@@ -55,9 +53,7 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
         .map(normalizePhone10)
         .filter((p) => p.length === 10);
 
-      const nameMatched =
-        (enteredName && existingNames.includes(enteredName)) ||
-        (enteredNameMr && existingNames.includes(enteredNameMr));
+      const nameMatched = Boolean(enteredName && existingNames.includes(enteredName));
       const contactPhoneMatched = enteredPhone.length === 10 && existingPhones.includes(enteredPhone);
       const loginPhoneMatched = enteredLoginPhone.length === 10 && existingPhones.includes(enteredLoginPhone);
 
@@ -71,7 +67,7 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
       }
     }
     return null;
-  }, [existingNurseries, formData.name, formData.nameMr, formData.phone, formData.loginPhone]);
+  }, [existingNurseries, formData.name, formData.phone, formData.loginPhone]);
 
   if (!isOpen) return null;
 
@@ -119,7 +115,7 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
       id: `nur-${Date.now()}`,
       name: formData.name.trim(),
       nurseryName: formData.name.trim(),
-      nameMr: formData.nameMr.trim() || formData.name.trim(),
+      nameMr: formData.name.trim(),
       ownerName: formData.ownerName.trim(),
       owner: formData.ownerName.trim(),
       businessType: formData.businessType || 'nursery_plants_producer',
@@ -242,34 +238,19 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
             </div>
           )}
           
-          {/* Nursery Name English & Marathi */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                {lang === 'mr' ? 'रोपवाटिकेचे नाव (English)' : 'Nursery Name (English)'} <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g. Shree Ganesh Hi-Tech Nursery"
-                className={`w-full text-xs p-3 rounded-xl border ${errors.name ? 'border-rose-400 bg-rose-50' : 'border-slate-200'} focus:outline-none focus:ring-2 focus:ring-[#2E7D32]`}
-              />
-              {errors.name && <p className="text-[11px] text-rose-500 mt-1">{errors.name}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                {lang === 'mr' ? 'रोपवाटिकेचे नाव (मराठी)' : 'Nursery Name (मराठी)'}
-              </label>
-              <input
-                type="text"
-                value={formData.nameMr}
-                onChange={(e) => setFormData({ ...formData, nameMr: e.target.value })}
-                placeholder="उदा. श्री गणेश हाय-टेक रोपवाटिका"
-                className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2E7D32]"
-              />
-            </div>
+          {/* Nursery Name */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              {lang === 'mr' ? 'रोपवाटिकेचे नाव' : 'Nursery Name'} <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder={lang === 'mr' ? 'उदा. श्री गणेश हाय-टेक रोपवाटिका' : 'e.g. Shree Ganesh Hi-Tech Nursery'}
+              className={`w-full text-xs p-3 rounded-xl border ${errors.name ? 'border-rose-400 bg-rose-50' : 'border-slate-200'} focus:outline-none focus:ring-2 focus:ring-[#2E7D32]`}
+            />
+            {errors.name && <p className="text-[11px] text-rose-500 mt-1">{errors.name}</p>}
           </div>
 
           {/* Owner Name & Phone */}
@@ -282,7 +263,7 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
                 type="text"
                 value={formData.ownerName}
                 onChange={(e) => setFormData({ ...formData, ownerName: e.target.value })}
-                placeholder="e.g. Ramesh Patil"
+                placeholder={lang === 'mr' ? 'उदा. रमेश पाटील' : 'e.g. Ramesh Patil'}
                 className={`w-full text-xs p-3 rounded-xl border ${errors.ownerName ? 'border-rose-400 bg-rose-50' : 'border-slate-200'} focus:outline-none focus:ring-2 focus:ring-[#2E7D32]`}
               />
               {errors.ownerName && <p className="text-[11px] text-rose-500 mt-1">{errors.ownerName}</p>}
@@ -298,7 +279,7 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
                 maxLength={10}
                 inputMode="numeric"
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
-                placeholder="e.g. 9822012345 (10 digits)"
+                placeholder={lang === 'mr' ? 'उदा. 9822012345 (१० अंकी)' : 'e.g. 9822012345 (10 digits)'}
                 className={`w-full text-xs p-3 rounded-xl border ${errors.phone ? 'border-rose-400 bg-rose-50' : 'border-slate-200'} focus:outline-none focus:ring-2 focus:ring-[#2E7D32]`}
               />
               {errors.phone && <p className="text-[11px] text-rose-500 mt-1">{errors.phone}</p>}
