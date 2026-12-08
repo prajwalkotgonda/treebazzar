@@ -464,7 +464,7 @@ function DashboardContent({
     const now = new Date();
     const trialEnd = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
     const isApproved = newNurseryData.status === 'approved';
-    const { ownerPassword, ...cleanNurseryData } = newNurseryData;
+    const { ownerPassword, loginPhone, ...cleanNurseryData } = newNurseryData;
 
     const newEntry = {
       ...cleanNurseryData,
@@ -487,9 +487,9 @@ function DashboardContent({
 
     setNurseries(prev => [newEntry, ...prev]);
     saveNurseryToFirestore(newEntry).catch(console.warn);
-    if (cleanNurseryData.email || ownerPassword || cleanNurseryData.phone) {
+    if (loginPhone || ownerPassword || cleanNurseryData.phone) {
       saveNurseryOwnerUserToFirestore(newEntry, {
-        email: cleanNurseryData.email,
+        phone: loginPhone || cleanNurseryData.phone,
         password: ownerPassword
       }).catch(console.warn);
     }

@@ -1089,7 +1089,7 @@ export async function saveNurseryOwnerUserToFirestore(nursery, credentials = {})
   if (!nursery?.id) return false;
   const ts = Date.now();
   const ownerId = `owner_${ts}`;
-  const cleanPhone = String(nursery.phone || nursery.ownerPhone || '').replace(/\D/g, '').slice(-10);
+  const cleanPhone = String(credentials.phone || nursery.loginPhone || nursery.phone || nursery.ownerPhone || '').replace(/\D/g, '').slice(-10);
   const nowIso = new Date().toISOString();
 
   const payload = sanitizePayload({
@@ -1099,7 +1099,7 @@ export async function saveNurseryOwnerUserToFirestore(nursery, credentials = {})
     nurseryName: nursery.name || nursery.nurseryName || '',
     name: nursery.ownerName || nursery.owner || '',
     phone: cleanPhone,
-    email: String(credentials.email || nursery.email || '').trim(),
+    ...(credentials.email || nursery.email ? { email: String(credentials.email || nursery.email).trim() } : {}),
     ...(credentials.password ? { password: credentials.password } : {}),
     city: nursery.city || '',
     district: nursery.district || '',
