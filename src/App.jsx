@@ -11,6 +11,7 @@ import EnquiriesView from './components/enquiries/EnquiriesView';
 import ReportsView from './components/reports/ReportsView';
 import CityManagementView from './components/cities/CityManagementView';
 import AdsManagementView from './components/ads/AdsManagementView';
+import SubscriptionsView from './components/subscriptions/SubscriptionsView';
 import LoginPage from './components/auth/LoginPage';
 import LandingPage from './components/landing/LandingPage';
 import Toast from './components/common/Toast';
@@ -980,6 +981,15 @@ function DashboardContent({
               onUpdateNursery={handleUpdateNursery}
               onDeleteNursery={handleDeleteNursery}
               searchQuery={searchQuery}
+            />
+          )}
+
+          {/* 2.5 Subscriptions Settings */}
+          {activeView === 'subscriptions' && (
+            <SubscriptionsView
+              nurseries={nurseries}
+              onNavigate={handleNavigate}
+              showToast={showToast}
             />
           )}
 

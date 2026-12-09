@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   LayoutDashboard, Store, Sprout, ShoppingBag, Users, 
-  MessageSquare, BarChart3, Leaf, ChevronRight, MapPin, X, Globe, Megaphone
+  MessageSquare, BarChart3, Leaf, ChevronRight, MapPin, X, Globe, Megaphone, CreditCard
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -43,6 +43,12 @@ export default function Sidebar({
         text: `${pendingCount}`,
         color: 'bg-amber-500 text-white'
       } : null,
+    },
+    {
+      id: 'subscriptions',
+      label: t('navSubscriptions') || (lang === 'mr' ? 'सबस्क्रिप्शन' : 'Subscriptions'),
+      icon: CreditCard,
+      badge: null,
     },
     {
       id: 'plants',

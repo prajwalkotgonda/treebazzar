@@ -678,6 +678,7 @@ export async function getFirebase() {
         analytics: analyticsInstance,
         collection: firestoreMod.collection,
         doc: firestoreMod.doc,
+        getDoc: firestoreMod.getDoc,
         getDocs: firestoreMod.getDocs,
         setDoc: firestoreMod.setDoc,
         updateDoc: firestoreMod.updateDoc,
@@ -1232,6 +1233,126 @@ export async function deleteAdFromFirestore(adId) {
     } catch (err) {}
   }
   return await deleteDocumentViaRest('ads', adId);
+}
+
+/**
+ * Default global subscription plan settings synced with the TreeBazzar Flutter mobile app (`app_config/subscription`)
+ */
+export const DEFAULT_SUBSCRIPTION_SETTINGS = {
+  planAmount: 6499,
+  planDurationMonths: 6,
+  trialDays: 3,
+  updatedAt: ''
+};
+
+export function normalizeSubscriptionSettings(data) {
+  if (!data || typeof data !== 'object') {
+    return { ...DEFAULT_SUBSCRIPTION_SETTINGS };
+  }
+  const rawAmount = Number(data.planAmount);
+  const rawDuration = Number(data.planDurationMonths);
+  const rawTrial = Number(data.trialDays);
+
+  let updatedAt = '';
+  if (typeof data.updatedAt === 'string') {
+    updatedAt = data.updatedAt;
+  } else if (data.updatedAt && typeof data.updatedAt.toDate === 'function') {
+    updatedAt = data.updatedAt.toDate().toISOString();
+  }
+
+  return {
+    planAmount: Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : DEFAULT_SUBSCRIPTION_SETTINGS.planAmount,
+    planDurationMonths: Number.isFinite(rawDuration) && rawDuration >= 1 ? Math.floor(rawDuration) : DEFAULT_SUBSCRIPTION_SETTINGS.planDurationMonths,
+    trialDays: Number.isFinite(rawTrial) && rawTrial >= 0 ? Math.floor(rawTrial) : DEFAULT_SUBSCRIPTION_SETTINGS.trialDays,
+    updatedAt
+  };
+}
+
+/**
+ * Fetch global subscription settings from Firestore `app_config/subscription`
+ */
+export async function fetchSubscriptionSettingsFromFirestore() {
+  try {
+    const fb = await getFirebase();
+    if (fb && fb.db && fb.doc && fb.getDoc) {
+      const snap = await fb.getDoc(fb.doc(fb.db, 'app_config', 'subscription'));
+      if (snap.exists()) {
+        return normalizeSubscriptionSettings(snap.data());
+      }
+      return { ...DEFAULT_SUBSCRIPTION_SETTINGS };
+    }
+  } catch (err) {
+    console.warn('Firestore getDoc failed for app_config/subscription, trying REST:', err);
+  }
+
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/app_config/subscription?key=${firebaseConfig.apiKey}`;
+    const res = await fetch(url);
+    if (!res.ok) return { ...DEFAULT_SUBSCRIPTION_SETTINGS };
+    const data = await res.json();
+    if (!data.fields) return { ...DEFAULT_SUBSCRIPTION_SETTINGS };
+    return normalizeSubscriptionSettings(fromRestFields(data.fields));
+  } catch (err) {
+    console.warn('REST fetch failed for app_config/subscription:', err);
+    return { ...DEFAULT_SUBSCRIPTION_SETTINGS };
+  }
+}
+
+/**
+ * Real-time listener for `app_config/subscription`
+ */
+export async function subscribeToSubscriptionSettings(onDataReceived, onError) {
+  try {
+    const fb = await getFirebase();
+    if (fb && fb.db && fb.doc && fb.onSnapshot) {
+      const docRef = fb.doc(fb.db, 'app_config', 'subscription');
+      return fb.onSnapshot(
+        docRef,
+        (snapshot) => {
+          if (snapshot.exists()) {
+            onDataReceived(normalizeSubscriptionSettings(snapshot.data()));
+          } else {
+            onDataReceived({ ...DEFAULT_SUBSCRIPTION_SETTINGS });
+          }
+        },
+        (err) => {
+          console.warn('Firestore onSnapshot warning for app_config/subscription:', err.message);
+          if (onError) onError(err);
+        }
+      );
+    }
+  } catch (err) {
+    console.warn('subscribeToSubscriptionSettings error:', err);
+  }
+  return () => {};
+}
+
+/**
+ * Save global subscription plan settings to Firestore `app_config/subscription` with merge: true
+ */
+export async function saveSubscriptionSettingsToFirestore({ planAmount, planDurationMonths, trialDays }) {
+  const payload = sanitizePayload({
+    planAmount: Number(planAmount),
+    planDurationMonths: Math.floor(Number(planDurationMonths)),
+    trialDays: Math.floor(Number(trialDays)),
+    updatedAt: new Date().toISOString()
+  });
+
+  const fb = await getFirebase();
+  if (fb && fb.db && fb.doc && fb.setDoc) {
+    try {
+      await fb.setDoc(fb.doc(fb.db, 'app_config', 'subscription'), payload, { merge: true });
+      return payload;
+    } catch (err) {
+      console.warn('Firestore setDoc failed for app_config/subscription, trying REST:', err);
+    }
+  }
+
+  const saved = await saveDocumentViaRest('app_config', 'subscription', payload, { merge: true });
+  if (!saved) {
+    throw new Error('Unable to save subscription settings to Firestore.');
+  }
+  return payload;
 }
 
 

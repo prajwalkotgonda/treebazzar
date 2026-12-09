@@ -27,7 +27,8 @@ export default function Header({
     inquiries: t('navInquiries') || 'Enquiries',
     reports: t('navReports') || 'Reports',
     cities: t('navCities') || 'Cities & Hubs',
-    ads: t('navAds') || 'Ads & Promotions'
+    ads: t('navAds') || 'Ads & Promotions',
+    subscriptions: t('navSubscriptions') || 'Subscriptions'
   }[activeView] || t('navDashboard');
 
   return (
