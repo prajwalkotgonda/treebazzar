@@ -1192,22 +1192,58 @@ export async function deleteCityFromFirestore(cityId) {
 }
 
 /**
- * Save an ad and its compressed photo to the same Firestore document.
+ * Upload a compressed base64 JPEG to Bunny.net via `/api/bunny-upload`.
+ * Returns the public CDN URL on success, or null if unavailable.
+ */
+async function uploadAdPhotoToBunny(adId, photoData) {
+  if (typeof fetch === 'undefined' || !photoData) return null;
+  try {
+    const origin = import.meta.env?.VITE_AD_IMAGE_BASE_URL || window.location.origin;
+    const uploadUrl = new URL('/api/bunny-upload', origin).href;
+    const storagePath = `ads/${adId}_${Date.now()}.jpg`;
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        path: storagePath,
+        contentType: 'image/jpeg',
+        dataBase64: photoData
+      })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.ok && data?.url ? data.url : null;
+  } catch (err) {
+    console.warn('Bunny.net ad photo upload failed, falling back to Firestore:', err);
+    return null;
+  }
+}
+
+/**
+ * Save an ad and its photo (Bunny.net CDN primary, Firestore photoData fallback).
  */
 export async function saveAdToFirestore(ad, photoData) {
   const normalized = normalizeAd({ ...ad, updatedAt: new Date().toISOString() }, ad.id);
+  let fallbackPhotoData;
+
   if (photoData) {
-    if (photoData.length > MAX_AD_PHOTO_DATA_LENGTH) {
-      throw new Error('Compressed ad photo exceeds the Firestore size budget');
+    const bunnyUrl = await uploadAdPhotoToBunny(normalized.id, photoData);
+    if (bunnyUrl) {
+      Object.assign(normalized, { photo: bunnyUrl, photoUrl: bunnyUrl, imageUrl: bunnyUrl, image: bunnyUrl });
+    } else {
+      if (photoData.length > MAX_AD_PHOTO_DATA_LENGTH) {
+        throw new Error('Compressed ad photo exceeds the Firestore size budget');
+      }
+      const origin = import.meta.env?.VITE_AD_IMAGE_BASE_URL || window.location.origin;
+      const photoUrl = new URL('/api/ad-photo', origin);
+      photoUrl.searchParams.set('id', normalized.id);
+      const photo = photoUrl.href;
+      Object.assign(normalized, { photo, photoUrl: photo, imageUrl: photo, image: photo });
+      fallbackPhotoData = photoData;
     }
-    const origin = import.meta.env?.VITE_AD_IMAGE_BASE_URL || window.location.origin;
-    const photoUrl = new URL('/api/ad-photo', origin);
-    photoUrl.searchParams.set('id', normalized.id);
-    const photo = photoUrl.href;
-    Object.assign(normalized, { photo, photoUrl: photo, imageUrl: photo, image: photo });
   }
 
-  const payload = sanitizePayload({ ...normalized, photoData });
+  const payload = sanitizePayload({ ...normalized, ...(fallbackPhotoData ? { photoData: fallbackPhotoData } : {}) });
   const fb = await getFirebase();
   if (fb && fb.db && fb.setDoc) {
     try {

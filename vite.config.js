@@ -19,6 +19,19 @@ function payuDevServerPlugin() {
       server.middlewares.use(async (req, res, next) => {
         const urlPath = req.url.split('?')[0];
 
+        // Bunny.net Image Upload Endpoint
+        if (urlPath === '/api/bunny-upload') {
+          try {
+            const { default: handler } = await import('./api/bunny-upload.js');
+            return await handler(req, res);
+          } catch (err) {
+            console.error('Vite dev server error in /api/bunny-upload:', err);
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            return res.end(JSON.stringify({ error: err.message }));
+          }
+        }
+
         // Razorpay Create Order Endpoint
         if (urlPath === '/api/create-order') {
           try {

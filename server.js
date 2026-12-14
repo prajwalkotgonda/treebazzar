@@ -9,6 +9,7 @@ import payuResponseHandler from './api/payu-response.js';
 import razorpayCreateOrderHandler from './api/create-order.js';
 import razorpayVerifyPaymentHandler from './api/verify-payment.js';
 import adPhotoHandler from './api/ad-photo.js';
+import bunnyUploadHandler from './api/bunny-upload.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,6 +21,10 @@ const server = http.createServer(async (req, res) => {
 
   if (urlPath === '/api/ad-photo') {
     return adPhotoHandler(req, res);
+  }
+
+  if (urlPath === '/api/bunny-upload') {
+    return bunnyUploadHandler(req, res);
   }
 
   // API Route: Razorpay Create Order
