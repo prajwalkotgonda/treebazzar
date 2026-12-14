@@ -188,6 +188,54 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
     }
   };
 
+  const handleToggleDurationVisibility = async () => {
+    if (saving) return;
+    const nextShowDuration = !formState.showDuration;
+    const prevShowDuration = formState.showDuration;
+
+    setSaveSuccess('');
+    setSaveError('');
+    setFormState((prev) => ({ ...prev, showDuration: nextShowDuration }));
+    setSaving(true);
+
+    try {
+      const updated = await saveSubscriptionSettingsToFirestore({
+        planAmount: previewAmount,
+        planDurationMonths: previewMonths,
+        trialDays: previewTrial,
+        showDuration: nextShowDuration
+      });
+
+      setSavedSettings(updated);
+      const msg = nextShowDuration
+        ? lang === 'mr'
+          ? 'सदस्यता कालावधी अ‍ॅपमध्ये दिसण्यासाठी सेव्ह झाला (Visible).'
+          : 'Membership duration is now Visible in the app (saved to Firestore).'
+        : lang === 'mr'
+          ? 'सदस्यता कालावधी अ‍ॅपमध्ये लपवला गेला (Hidden).'
+          : 'Membership duration is now Hidden in the app (saved to Firestore).';
+
+      setSaveSuccess(msg);
+      if (showToast) {
+        showToast({
+          type: 'success',
+          title: lang === 'mr' ? 'कालावधी दृश्यमानता अपडेट झाली' : 'Duration Visibility Updated',
+          message: msg
+        });
+      }
+    } catch (err) {
+      setFormState((prev) => ({ ...prev, showDuration: prevShowDuration }));
+      setSaveError(
+        err?.message ||
+          (lang === 'mr'
+            ? 'कालावधी दृश्यमानता सेव्ह करताना अडचण आली. कृपया पुन्हा प्रयत्न करा.'
+            : 'Failed to save duration visibility. Please try again.')
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const previewAmount = Number(formState.planAmount) > 0 ? Number(formState.planAmount) : savedSettings.planAmount;
   const previewMonths = Number(formState.planDurationMonths) >= 1 ? Math.floor(Number(formState.planDurationMonths)) : savedSettings.planDurationMonths;
   const previewTrial = Number(formState.trialDays) >= 0 && formState.trialDays !== '' ? Math.floor(Number(formState.trialDays)) : savedSettings.trialDays;
@@ -379,12 +427,9 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
                   type="button"
                   role="switch"
                   aria-checked={formState.showDuration}
-                  onClick={() => {
-                    setSaveSuccess('');
-                    setSaveError('');
-                    setFormState({ ...formState, showDuration: !formState.showDuration });
-                  }}
-                  className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shrink-0 self-start sm:self-center ${
+                  disabled={saving}
+                  onClick={handleToggleDurationVisibility}
+                  className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shrink-0 self-start sm:self-center disabled:opacity-60 ${
                     formState.showDuration
                       ? 'bg-emerald-50 border-emerald-200 text-[#1E5631]'
                       : 'bg-amber-50 border-amber-200 text-amber-800'
