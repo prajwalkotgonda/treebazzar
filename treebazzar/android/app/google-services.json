@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1044474752430",
+    "project_id": "treebazzar-f4780",
+    "storage_bucket": "treebazzar-f4780.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1044474752430:android:3fe89476d2ac844f79ec3f",
+        "android_client_info": {
+          "package_name": "com.treebazzar.treebazzar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOy20CuR6CG8SzGvv3RkhI2A89RGbccvM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

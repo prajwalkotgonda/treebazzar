@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🌳 TreeBazzar – App Walkthrough</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --primary: #1E5631;
+    --primaryDark: #143D22;
+    --primaryLight: #4C9A2A;
+    --primarySoft: #E8F5E9;
+    --accent: #A4DE02;
+    --earth: #76520E;
+    --bg: #F8FAF9;
+    --surface: #fff;
+    --textDark: #1A202C;
+    --textMedium: #4A5568;
+    --textLight: #718096;
+    --botanical: #2D6A4F;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0d1f12 0%, #1a3a21 50%, #0d1f12 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  /* ─── Header ─── */
+  .header {
+    text-align: center;
+    color: white;
+    margin-bottom: 30px;
+    animation: fadeDown 0.6s ease;
+  }
+  .header h1 { font-size: 2.2rem; font-weight: 900; letter-spacing: -1px; }
+  .header h1 span { color: #A4DE02; }
+  .header p { font-size: 1rem; opacity: 0.8; margin-top: 6px; }
+  .header .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 0.85rem;
+    margin-top: 10px;
+    color: #A4DE02;
+  }
+
+  /* ─── Progress Bar ─── */
+  .progress-bar-wrap {
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+  .progress-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+  .progress-dot.active { background: #A4DE02; transform: scale(1.3); }
+  .progress-dot.done { background: rgba(164,222,2,0.5); }
+
+  /* ─── Phone Frame ─── */
+  .phone-frame {
+    width: 360px;
+    height: 720px;
+    background: #111;
+    border-radius: 44px;
+    padding: 12px;
+    box-shadow:
+      0 0 0 2px #333,
+      0 0 60px rgba(76,154,42,0.3),
+      0 30px 80px rgba(0,0,0,0.6);
+    position: relative;
+    animation: fadeUp 0.6s ease;
+  }
+
+  /* Notch */
+  .phone-frame::before {
+    content: '';
+    position: absolute;
+    top: 12px; left: 50%; transform: translateX(-50%);
+    width: 100px; height: 26px;
+    background: #111;
+    border-radius: 0 0 18px 18px;
+    z-index: 100;
+  }
+
+  .phone-screen {
+    width: 100%; height: 100%;
+    border-radius: 34px;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg);
+  }
+
+  /* ─── Slides ─── */
+  .slide {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: none !important;
+    flex-direction: column;
+    animation: slideIn 0.4s ease;
+  }
+  .slide.active { display: flex !important; }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(30px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* ─── Slide 0: Splash ─── */
+  .splash-bg {
+    background: linear-gradient(160deg, #133F20 0%, #1E5631 40%, #2D6A4F 100%);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; padding: 40px 24px;
+  }
+  .splash-logo {
+    width: 90px; height: 90px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 28px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 48px;
+    border: 2px solid rgba(255,255,255,0.2);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  }
+  .splash-title {
+    font-size: 36px; font-weight: 900;
+    color: white; letter-spacing: -1px;
+  }
+  .splash-title span { color: #A4DE02; }
+  .splash-sub { color: rgba(255,255,255,0.75); font-size: 15px; text-align: center; }
+  .splash-tagline {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px; padding: 10px 18px;
+    color: #A4DE02; font-size: 13px; font-weight: 600;
+    text-align: center;
+  }
+  .splash-loading {
+    display: flex; gap: 6px; margin-top: 10px;
+  }
+  .splash-loading span {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255,255,255,0.4);
+    animation: pulse 1.2s ease infinite;
+  }
+  .splash-loading span:nth-child(2) { animation-delay: 0.2s; }
+  .splash-loading span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse {
+    0%,100% { opacity: 0.3; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+
+  /* ─── Slide 1: Role Selection ─── */
+  .role-bg {
+    position: relative; overflow: hidden;
+    background: linear-gradient(160deg, #1a3a1f 0%, #2d6a4f 100%);
+    display: flex; flex-direction: column; padding: 50px 18px 24px;
+    gap: 12px;
+  }
+  .role-top-row { display: flex; justify-content: flex-end; }
+  .lang-pill {
+    background: rgba(255,255,255,0.9); border-radius: 16px;
+    padding: 5px 12px; font-size: 12px; font-weight: 700;
+    color: var(--primary); border: 1px solid white;
+  }
+  .help-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,0.92); border-radius: 20px;
+    padding: 7px 14px; align-self: center;
+    box-shadow: 0 2px 8px rgba(30,86,49,0.1);
+    font-size: 11px;
+  }
+  .help-pill .icon { color: var(--primary); font-size: 14px; }
+  .help-pill .label { color: #2D6A4F; font-weight: 600; }
+  .help-pill .num { color: #133F20; font-weight: 800; }
+  .role-title { color: white; font-size: 28px; font-weight: 900; text-align: center; letter-spacing: -0.5px; margin-top: 8px; }
+  .role-sub { color: rgba(255,255,255,0.75); font-size: 14px; text-align: center; font-weight: 600; }
+
+  .role-card {
+    background: white; border-radius: 20px;
+    padding: 16px 16px; display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 6px 18px rgba(30,86,49,0.08), 0 2px 6px rgba(0,0,0,0.03);
+    cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease;
+    border: 2px solid transparent;
+    margin-top: 4px;
+  }
+  .role-card:hover { transform: scale(1.02); box-shadow: 0 10px 28px rgba(30,86,49,0.15); border-color: #4C9A2A; }
+  .role-card-icon {
+    width: 52px; height: 52px; border-radius: 16px;
+    background: #EAF7EE; display: flex; align-items: center; justify-content: center;
+    font-size: 26px; flex-shrink: 0;
+  }
+  .role-card-text { flex: 1; }
+  .role-card-text h3 { font-size: 16px; font-weight: 800; color: #153E22; }
+  .role-card-text p { font-size: 12px; color: #5D7867; font-weight: 500; line-height: 1.4; margin-top: 3px; }
+  .role-card-arrow {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: #4C9A2A; display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 20px; flex-shrink: 0;
+  }
+
+  /* ─── Slide 2: Customer Login ─── */
+  .auth-screen {
+    background: white; display: flex; flex-direction: column;
+    padding: 50px 20px 20px; gap: 16px; overflow-y: auto;
+  }
+  .auth-back { display: flex; align-items: center; gap: 8px; color: var(--primary); font-size: 14px; font-weight: 600; }
+  .auth-back span { font-size: 20px; }
+  .auth-title { font-size: 24px; font-weight: 900; color: #133F20; }
+  .auth-sub { font-size: 13px; color: var(--textMedium); }
+  .auth-tabs {
+    display: flex; background: #F0F4F1; border-radius: 12px; padding: 4px; gap: 4px;
+  }
+  .auth-tab {
+    flex: 1; padding: 8px; border-radius: 9px; text-align: center;
+    font-size: 13px; font-weight: 700; color: var(--textMedium); cursor: pointer;
+    transition: all 0.2s;
+  }
+  .auth-tab.active { background: white; color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+  .input-group { display: flex; flex-direction: column; gap: 6px; }
+  .input-label { font-size: 12px; font-weight: 600; color: var(--textMedium); }
+  .input-field {
+    border: 1.5px solid #E2E8F0; border-radius: 12px;
+    padding: 12px 14px; font-size: 14px; color: var(--textDark);
+    background: var(--bg); display: flex; align-items: center; gap: 8px;
+  }
+  .input-field .prefix { color: var(--textLight); font-size: 13px; }
+  .input-field .value { flex: 1; color: var(--textDark); font-weight: 500; }
+  .input-field.filled { border-color: var(--primary); background: #F0FAF2; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #1E5631, #2D6A4F);
+    color: white; border: none; border-radius: 14px;
+    padding: 15px; font-size: 15px; font-weight: 800;
+    cursor: pointer; letter-spacing: 0.3px;
+    box-shadow: 0 4px 14px rgba(30,86,49,0.35);
+    transition: transform 0.15s;
+  }
+  .btn-primary:hover { transform: scale(1.02); }
+
+  .or-line {
+    display: flex; align-items: center; gap: 10px;
+    color: var(--textLight); font-size: 12px;
+  }
+  .or-line::before, .or-line::after {
+    content: ''; flex: 1; height: 1px; background: #E2E8F0;
+  }
+
+  .otp-row { display: flex; gap: 8px; justify-content: center; }
+  .otp-box {
+    width: 44px; height: 48px; border: 2px solid var(--primary);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 800; color: var(--primary);
+    background: #E8F5E9;
+  }
+
+  /* ─── Slide 3: Customer Home ─── */
+  .home-screen {
+    background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .home-header {
+    background: linear-gradient(135deg, #133F20, #1E5631);
+    padding: 44px 16px 16px; color: white;
+  }
+  .home-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .home-greeting { font-size: 13px; opacity: 0.8; }
+  .home-name { font-size: 18px; font-weight: 800; }
+  .home-loc { font-size: 11px; opacity: 0.7; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+  .home-search {
+    background: white; border-radius: 14px;
+    padding: 10px 14px; display: flex; align-items: center; gap: 8px;
+    color: var(--textLight); font-size: 13px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  }
+  .home-search-icon { font-size: 16px; }
+
+  .banner-area {
+    margin: 12px 14px;
+    background: linear-gradient(135deg, #1E5631, #4C9A2A);
+    border-radius: 16px; height: 110px;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 13px; font-weight: 700; gap: 8px;
+    overflow: hidden; position: relative;
+  }
+  .banner-area .banner-emoji { font-size: 36px; }
+  .banner-area .banner-text h3 { font-size: 15px; font-weight: 900; }
+  .banner-area .banner-text p { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+  .banner-dots { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; }
+  .banner-dot { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.4); }
+  .banner-dot.active { background: white; width: 14px; border-radius: 3px; }
+
+  .section-title {
+    padding: 6px 16px 8px;
+    font-size: 15px; font-weight: 800; color: var(--textDark);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .section-title .see-all { font-size: 12px; color: var(--primary); font-weight: 600; }
+
+  .cat-row {
+    display: flex; gap: 10px; padding: 0 14px 10px; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cat-chip {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    min-width: 60px; cursor: pointer;
+  }
+  .cat-icon {
+    width: 52px; height: 52px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; font-size: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .cat-label { font-size: 10px; font-weight: 600; color: var(--textMedium); text-align: center; }
+
+  .nursery-row {
+    display: flex; gap: 10px; padding: 0 14px 10px; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nursery-card {
+    min-width: 150px; background: white; border-radius: 16px;
+    overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    cursor: pointer;
+  }
+  .nursery-card-img {
+    height: 80px; background: linear-gradient(135deg, #2D6A4F, #4C9A2A);
+    display: flex; align-items: center; justify-content: center; font-size: 32px;
+  }
+  .nursery-card-body { padding: 8px 10px; }
+  .nursery-card-name { font-size: 12px; font-weight: 800; color: var(--textDark); }
+  .nursery-card-loc { font-size: 10px; color: var(--textLight); margin-top: 2px; }
+  .nursery-card-rating {
+    display: flex; align-items: center; gap: 3px;
+    font-size: 10px; color: var(--earth); font-weight: 700; margin-top: 4px;
+  }
+
+  .bottom-nav {
+    display: flex; background: white; border-top: 1px solid #E2E8F0;
+    padding: 8px 0; margin-top: auto;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    cursor: pointer; padding: 4px 0;
+  }
+  .nav-item .nav-icon { font-size: 20px; }
+  .nav-item .nav-label { font-size: 9px; font-weight: 600; color: var(--textLight); }
+  .nav-item.active .nav-label { color: var(--primary); }
+  .nav-item.active .nav-icon { filter: drop-shadow(0 0 4px rgba(30,86,49,0.4)); }
+
+  /* ─── Slide 4: Nursery Login ─── */
+  .nursery-auth {
+    background: linear-gradient(160deg, #133F20 0%, #2D6A4F 100%);
+    display: flex; flex-direction: column; padding: 50px 20px 20px; gap: 16px;
+  }
+  .nursery-auth-logo {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .nursery-auth-logo .logo-circle {
+    width: 64px; height: 64px; border-radius: 20px;
+    background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.3);
+    display: flex; align-items: center; justify-content: center; font-size: 32px;
+  }
+  .nursery-auth-logo h2 { color: white; font-size: 20px; font-weight: 800; }
+  .nursery-auth-logo p { color: rgba(255,255,255,0.7); font-size: 12px; text-align: center; }
+
+  .auth-card {
+    background: white; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  }
+  .auth-card-title { font-size: 17px; font-weight: 800; color: var(--textDark); }
+
+  /* ─── Slide 5: Nursery Dashboard ─── */
+  .dashboard {
+    background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
+  }
+  .dashboard-header {
+    background: linear-gradient(135deg, #133F20, #1E5631);
+    padding: 44px 16px 16px; color: white;
+  }
+  .dash-nursery-name { font-size: 17px; font-weight: 800; }
+  .dash-sub { font-size: 11px; opacity: 0.75; margin-top: 2px; }
+  .dash-status-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(164,222,2,0.2); border: 1px solid rgba(164,222,2,0.5);
+    border-radius: 10px; padding: 3px 10px; font-size: 10px; color: #A4DE02; font-weight: 700;
+    margin-top: 6px;
+  }
+  .dash-status-dot { width: 6px; height: 6px; border-radius: 50%; background: #A4DE02; }
+
+  .stat-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; padding: 12px 14px;
+  }
+  .stat-card {
+    background: white; border-radius: 16px; padding: 12px 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05); cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .stat-card:hover { transform: scale(1.03); }
+  .stat-card .stat-icon { font-size: 20px; margin-bottom: 4px; }
+  .stat-card .stat-num { font-size: 22px; font-weight: 900; color: var(--textDark); }
+  .stat-card .stat-label { font-size: 11px; color: var(--textLight); font-weight: 500; margin-top: 2px; }
+  .stat-card .stat-trend { font-size: 10px; color: #2E7D32; font-weight: 600; margin-top: 4px; }
+
+  .dash-tabs {
+    display: flex; padding: 0 14px; gap: 8px; margin-bottom: 6px;
+  }
+  .dash-tab {
+    flex: 1; padding: 10px; border-radius: 12px; text-align: center;
+    font-size: 12px; font-weight: 700; color: var(--textMedium);
+    background: white; cursor: pointer; border: 1.5px solid #E2E8F0;
+  }
+  .dash-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+  .plant-list { display: flex; flex-direction: column; gap: 8px; padding: 0 14px; overflow-y: auto; }
+  .plant-item {
+    background: white; border-radius: 14px; padding: 12px;
+    display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+  }
+  .plant-thumb {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: linear-gradient(135deg, #E8F5E9, #A4DE02);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+    flex-shrink: 0;
+  }
+  .plant-info { flex: 1; }
+  .plant-name { font-size: 13px; font-weight: 700; color: var(--textDark); }
+  .plant-price { font-size: 12px; color: var(--primary); font-weight: 600; margin-top: 2px; }
+  .plant-badge {
+    font-size: 10px; padding: 3px 8px; border-radius: 8px;
+    font-weight: 700;
+  }
+  .badge-active { background: #E8F5E9; color: #2E7D32; }
+  .badge-pending { background: #FFF4E5; color: #ED6C02; }
+
+  .fab {
+    position: absolute; bottom: 70px; right: 14px;
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(135deg, #1E5631, #4C9A2A);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; color: white;
+    box-shadow: 0 4px 16px rgba(30,86,49,0.4);
+    cursor: pointer; transition: transform 0.15s;
+  }
+  .fab:hover { transform: scale(1.1); }
+
+  /* ─── Slide 6: Plant Detail ─── */
+  .plant-detail { background: var(--bg); display: flex; flex-direction: column; overflow: hidden; }
+  .plant-hero {
+    height: 200px; background: linear-gradient(135deg, #133F20, #2D6A4F);
+    display: flex; align-items: center; justify-content: center; font-size: 72px;
+    position: relative;
+  }
+  .plant-hero .back-btn {
+    position: absolute; top: 44px; left: 14px;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 18px; cursor: pointer;
+  }
+  .plant-hero .fav-btn {
+    position: absolute; top: 44px; right: 14px;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer;
+  }
+  .plant-detail-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .plant-detail-name { font-size: 22px; font-weight: 900; color: var(--textDark); }
+  .plant-detail-latin { font-size: 13px; color: var(--textLight); font-style: italic; }
+  .plant-detail-price { font-size: 24px; font-weight: 900; color: var(--primary); }
+  .plant-care-row { display: flex; gap: 8px; }
+  .care-chip {
+    flex: 1; background: white; border-radius: 12px; padding: 10px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.05); font-size: 10px; color: var(--textMedium); text-align: center;
+  }
+  .care-chip .care-icon { font-size: 18px; }
+  .care-chip .care-val { font-weight: 700; color: var(--textDark); font-size: 11px; }
+  .enquiry-btn {
+    background: linear-gradient(135deg, #1E5631, #2D6A4F);
+    color: white; border-radius: 16px; padding: 15px;
+    text-align: center; font-size: 15px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(30,86,49,0.3);
+  }
+
+  /* ─── Navigation Controls ─── */
+  .controls {
+    display: flex; align-items: center; gap: 16px; margin-top: 24px;
+  }
+  .ctrl-btn {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 50%; width: 50px; height: 50px;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 22px; cursor: pointer;
+    transition: all 0.2s; backdrop-filter: blur(8px);
+  }
+  .ctrl-btn:hover { background: rgba(255,255,255,0.22); transform: scale(1.1); }
+  .ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+  .ctrl-counter {
+    color: rgba(255,255,255,0.8); font-size: 14px; font-weight: 600;
+    text-align: center; min-width: 100px;
+  }
+  .ctrl-counter .slide-name { font-size: 11px; color: rgba(255,255,255,0.6); display: block; margin-top: 2px; }
+
+  /* ─── Step Description ─── */
+  .step-desc {
+    max-width: 400px; text-align: center; margin-top: 20px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 16px; padding: 16px 20px;
+    backdrop-filter: blur(10px);
+  }
+  .step-desc h3 { color: #A4DE02; font-size: 15px; font-weight: 800; margin-bottom: 6px; }
+  .step-desc p { color: rgba(255,255,255,0.8); font-size: 13px; line-height: 1.6; }
+  .step-num {
+    display: inline-block; background: #A4DE02; color: #133F20;
+    border-radius: 8px; padding: 2px 10px; font-size: 11px; font-weight: 800; margin-bottom: 8px;
+  }
+
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🌳 Tree<span>Bazzar</span></h1>
+  <p>उत्पादकांसाठी App Workflow Demo</p>
+  <div class="badge">📱 Screen-by-Screen Walkthrough</div>
+</div>
+
+<!-- Progress Dots -->
+<div class="progress-bar-wrap" id="progressDots"></div>
+
+<!-- Phone Frame -->
+<div class="phone-frame">
+  <div class="phone-screen">
+
+    <!-- SLIDE 0: Splash Screen -->
+    <div class="slide splash-bg active" id="slide-0">
+      <div class="splash-logo">🌳</div>
+      <div class="splash-title">Tree<span>Bazzar</span></div>
+      <div class="splash-sub">झाडांचा डिजिटल बाजार</div>
+      <div class="splash-tagline">🌱 उत्पादक • ग्राहक • निसर्ग</div>
+      <div class="splash-loading">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <!-- SLIDE 1: Role Selection -->
+    <div class="slide role-bg" id="slide-1">
+      <div class="role-top-row">
+        <div class="lang-pill">मराठी | EN</div>
+      </div>
+      <div class="help-pill">
+        <span class="icon">📞</span>
+        <span class="label">मदत व हेल्पलाइन:</span>
+        <span class="num">+91 98765 43210</span>
+      </div>
+      <div class="role-title">तुम्ही कोण?</div>
+      <div class="role-sub">तुमच्या गरजेनुसार पुढे सुरू करा</div>
+
+      <div class="role-card">
+        <div class="role-card-icon">🛒</div>
+        <div class="role-card-text">
+          <h3>ग्राहक / Customer</h3>
+          <p>झाडे खरेदी करा, नर्सरी शोधा<br>माझी बाग जपा</p>
+        </div>
+        <div class="role-card-arrow">›</div>
+      </div>
+
+      <div class="role-card" style="border-color: #4C9A2A;">
+        <div class="role-card-icon" style="background: #FFF4E5;">🌿</div>
+        <div class="role-card-text">
+          <h3>उत्पादक / Nursery</h3>
+          <p>तुमची नर्सरी नोंदवा<br>झाडे विका, ऑर्डर मिळवा</p>
+        </div>
+        <div class="role-card-arrow">›</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 2: Customer OTP Login -->
+    <div class="slide auth-screen" id="slide-2">
+      <div class="auth-back"><span>‹</span> मागे</div>
+      <div>
+        <div class="auth-title">ग्राहक लॉगिन</div>
+        <div class="auth-sub">मोबाईल नंबर टाका — OTP येईल</div>
+      </div>
+      <div class="auth-tabs">
+        <div class="auth-tab active">📱 मोबाईल OTP</div>
+        <div class="auth-tab">📧 Email</div>
+      </div>
+      <div class="input-group">
+        <div class="input-label">मोबाईल नंबर</div>
+        <div class="input-field filled">
+          <span class="prefix">🇮🇳 +91</span>
+          <span class="value">98765 43210</span>
+        </div>
+      </div>
+      <div class="btn-primary" style="text-align:center;">OTP पाठवा →</div>
+      <div class="or-line">किंवा OTP टाका</div>
+      <div class="otp-row">
+        <div class="otp-box">4</div>
+        <div class="otp-box">2</div>
+        <div class="otp-box">1</div>
+        <div class="otp-box">9</div>
+        <div class="otp-box">3</div>
+        <div class="otp-box">7</div>
+      </div>
+      <div class="btn-primary" style="text-align:center;">✅ लॉगिन करा</div>
+      <div style="text-align:center; font-size:11px; color:#718096;">गोपनीय माहिती सुरक्षित आहे 🔒</div>
+    </div>
+
+    <!-- SLIDE 3: Customer Home -->
+    <div class="slide home-screen" id="slide-3">
+      <div class="home-header">
+        <div class="home-header-top">
+          <div>
+            <div class="home-greeting">नमस्कार 👋</div>
+            <div class="home-name">राजेश पाटील</div>
+            <div class="home-loc">📍 कोल्हापूर, महाराष्ट्र</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:6px;font-size:18px;">🔔</div>
+            <div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:6px;font-size:18px;">❤️</div>
+          </div>
+        </div>
+        <div class="home-search">
+          <span class="home-search-icon">🔍</span>
+          <span>झाडाचे नाव किंवा प्रकार शोधा...</span>
+        </div>
+      </div>
+
+      <div style="overflow-y:auto;flex:1;">
+        <div class="banner-area">
+          <div class="banner-emoji">🌸</div>
+          <div class="banner-text">
+            <h3>फुलझाडांचा हंगाम!</h3>
+            <p>आता ऑर्डर करा — घरपोहोच</p>
+          </div>
+          <div class="banner-dots">
+            <div class="banner-dot active"></div>
+            <div class="banner-dot"></div>
+            <div class="banner-dot"></div>
+          </div>
+        </div>
+
+        <div class="section-title">
+          झाडांचे प्रकार <span class="see-all">सर्व पहा →</span>
+        </div>
+        <div class="cat-row">
+          <div class="cat-chip"><div class="cat-icon" style="background:#E8F5E9;">🌸</div><div class="cat-label">फुले</div></div>
+          <div class="cat-chip"><div class="cat-icon" style="background:#E3F2FD;">🌳</div><div class="cat-label">झाडे</div></div>
+          <div class="cat-chip"><div class="cat-icon" style="background:#FFF8E1;">🌿</div><div class="cat-label">औषधी</div></div>
+          <div class="cat-chip"><div class="cat-icon" style="background:#FCE4EC;">🪴</div><div class="cat-label">सजावट</div></div>
+          <div class="cat-chip"><div class="cat-icon" style="background:#F3E5F5;">🌾</div><div class="cat-label">फळे</div></div>
+        </div>
+
+        <div class="section-title">
+          जवळच्या नर्सर्‍या <span class="see-all">Map →</span>
+        </div>
+        <div class="nursery-row">
+          <div class="nursery-card">
+            <div class="nursery-card-img">🌿</div>
+            <div class="nursery-card-body">
+              <div class="nursery-card-name">श्री गणेश नर्सरी</div>
+              <div class="nursery-card-loc">📍 1.2 km • कोल्हापूर</div>
+              <div class="nursery-card-rating">⭐ 4.8 • 120+ झाडे</div>
+            </div>
+          </div>
+          <div class="nursery-card">
+            <div class="nursery-card-img">🌺</div>
+            <div class="nursery-card-body">
+              <div class="nursery-card-name">माई फ्लोरल नर्सरी</div>
+              <div class="nursery-card-loc">📍 2.5 km • सांगली</div>
+              <div class="nursery-card-rating">⭐ 4.6 • 85+ झाडे</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-nav">
+        <div class="nav-item active"><span class="nav-icon">🏠</span><span class="nav-label">होम</span></div>
+        <div class="nav-item"><span class="nav-icon">🗺️</span><span class="nav-label">नकाशा</span></div>
+        <div class="nav-item"><span class="nav-icon">🌱</span><span class="nav-label">माझी बाग</span></div>
+        <div class="nav-item"><span class="nav-icon">📚</span><span class="nav-label">काळजी</span></div>
+        <div class="nav-item"><span class="nav-icon">👤</span><span class="nav-label">प्रोफाइल</span></div>
+      </div>
+    </div>
+
+    <!-- SLIDE 4: Nursery Login -->
+    <div class="slide nursery-auth" id="slide-4">
+      <div class="nursery-auth-logo">
+        <div class="logo-circle">🌿</div>
+        <h2>उत्पादक लॉगिन</h2>
+        <p>तुमच्या नर्सरी खात्यात प्रवेश करा</p>
+      </div>
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <div class="auth-tab active">लॉगिन</div>
+          <div class="auth-tab">नोंदणी</div>
+        </div>
+        <div class="input-group">
+          <div class="input-label">मोबाईल नंबर</div>
+          <div class="input-field filled">
+            <span class="prefix">📱</span>
+            <span class="value">98765 00001</span>
+          </div>
+        </div>
+        <div class="input-group">
+          <div class="input-label">पासवर्ड</div>
+          <div class="input-field filled">
+            <span class="prefix">🔒</span>
+            <span class="value">••••••••</span>
+          </div>
+        </div>
+        <div class="btn-primary" style="text-align:center;">🌿 लॉगिन करा</div>
+        <div style="text-align:center;font-size:11px;color:#718096;">पासवर्ड विसरलात? • नोंदणी करा</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 5: Nursery Dashboard -->
+    <div class="slide dashboard" id="slide-5">
+      <div class="dashboard-header">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <div class="dash-nursery-name">श्री गणेश नर्सरी</div>
+            <div class="dash-sub">📍 कोल्हापूर • मालक: रामदास पाटील</div>
+            <div class="dash-status-pill"><div class="dash-status-dot"></div>Active • Premium</div>
+          </div>
+          <div style="font-size:22px;cursor:pointer;">🔔</div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-icon">🌱</div>
+          <div class="stat-num">47</div>
+          <div class="stat-label">एकूण झाडे</div>
+          <div class="stat-trend">↑ 5 नवीन</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">📋</div>
+          <div class="stat-num">12</div>
+          <div class="stat-label">नवीन चौकशा</div>
+          <div class="stat-trend">↑ आज 3</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">👁️</div>
+          <div class="stat-num">340</div>
+          <div class="stat-label">Views आज</div>
+          <div class="stat-trend">↑ 18%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">📞</div>
+          <div class="stat-num">8</div>
+          <div class="stat-label">कॉल्स</div>
+          <div class="stat-trend">↑ 2 pending</div>
+        </div>
+      </div>
+
+      <div class="dash-tabs">
+        <div class="dash-tab active">🌿 Inventory</div>
+        <div class="dash-tab">📋 Leads</div>
+      </div>
+
+      <div class="plant-list">
+        <div class="plant-item">
+          <div class="plant-thumb">🌸</div>
+          <div class="plant-info">
+            <div class="plant-name">गुलाब (Rose)</div>
+            <div class="plant-price">₹ 150 – ₹ 450</div>
+          </div>
+          <div class="plant-badge badge-active">Active</div>
+        </div>
+        <div class="plant-item">
+          <div class="plant-thumb">🌿</div>
+          <div class="plant-info">
+            <div class="plant-name">तुळस (Tulsi)</div>
+            <div class="plant-price">₹ 50 – ₹ 120</div>
+          </div>
+          <div class="plant-badge badge-active">Active</div>
+        </div>
+        <div class="plant-item">
+          <div class="plant-thumb">🌳</div>
+          <div class="plant-info">
+            <div class="plant-name">आंबा (Mango)</div>
+            <div class="plant-price">₹ 200 – ₹ 800</div>
+          </div>
+          <div class="plant-badge badge-pending">Review</div>
+        </div>
+      </div>
+
+      <div class="fab" style="bottom:12px;">+</div>
+
+      <div class="bottom-nav" style="margin-top:0;">
+        <div class="nav-item active"><span class="nav-icon">📊</span><span class="nav-label">Dashboard</span></div>
+        <div class="nav-item"><span class="nav-icon">🌱</span><span class="nav-label">Plants</span></div>
+        <div class="nav-item"><span class="nav-icon">📋</span><span class="nav-label">Leads</span></div>
+        <div class="nav-item"><span class="nav-icon">👤</span><span class="nav-label">Profile</span></div>
+      </div>
+    </div>
+
+    <!-- SLIDE 6: Plant Detail (Customer View) -->
+    <div class="slide plant-detail" id="slide-6">
+      <div class="plant-hero">
+        🌸
+        <div class="back-btn">‹</div>
+        <div class="fav-btn">🤍</div>
+      </div>
+      <div class="plant-detail-body">
+        <div>
+          <div class="plant-detail-name">गुलाब – Rose</div>
+          <div class="plant-detail-latin">Rosa indica</div>
+        </div>
+        <div class="plant-detail-price">₹ 150 – ₹ 450</div>
+        <div class="plant-care-row">
+          <div class="care-chip"><div class="care-icon">☀️</div><div class="care-val">पूर्ण ऊन</div>सूर्यप्रकाश</div>
+          <div class="care-chip"><div class="care-icon">💧</div><div class="care-val">दररोज</div>पाणी</div>
+          <div class="care-chip"><div class="care-icon">🌡️</div><div class="care-val">15–35°C</div>तापमान</div>
+        </div>
+        <div style="background:white;border-radius:14px;padding:12px;">
+          <div style="font-size:13px;font-weight:800;color:#1A202C;margin-bottom:6px;">🌿 श्री गणेश नर्सरी</div>
+          <div style="font-size:11px;color:#718096;">📍 1.2 km • कोल्हापूर • ⭐ 4.8</div>
+        </div>
+        <div class="enquiry-btn">📞 नर्सरीशी संपर्क करा</div>
+      </div>
+    </div>
+
+  </div><!-- /phone-screen -->
+</div><!-- /phone-frame -->
+
+<!-- Navigation Controls -->
+<div class="controls">
+  <button class="ctrl-btn" id="prevBtn" onclick="navigate(-1)" disabled>‹</button>
+  <div class="ctrl-counter">
+    <span id="slideCounter">1 / 7</span>
+    <span class="slide-name" id="slideName">Splash Screen</span>
+  </div>
+  <button class="ctrl-btn" id="nextBtn" onclick="navigate(1)">›</button>
+</div>
+
+<!-- Step Description -->
+<div class="step-desc" id="stepDesc">
+  <div class="step-num">Step 1</div>
+  <h3>🌳 Splash Screen</h3>
+  <p>App उघडल्यावर TreeBazzar चा Splash Screen येतो. Brand identity — झाडांचा डिजिटल बाजार!</p>
+</div>
+
+<script>
+  const slides = [
+    {
+      name: "Splash Screen",
+      title: "🌳 Splash Screen",
+      desc: "App उघडल्यावर TreeBazzar चा Splash Screen येतो. Brand identity — झाडांचा डिजिटल बाजार! Loading animation सोबत."
+    },
+    {
+      name: "Role Selection",
+      title: "👥 तुम्ही कोण?",
+      desc: "User ला विचारलं जातं — ग्राहक आहात की उत्पादक? Language निवडण्याची सुविधा वर आहे. Helpline number सुद्धा दिसतो."
+    },
+    {
+      name: "Customer Login",
+      title: "📱 ग्राहक OTP लॉगिन",
+      desc: "ग्राहक फक्त मोबाईल नंबर टाकतो → OTP येतो → लॉगिन! कोणताही पासवर्ड नाही — अतिशय सोपं."
+    },
+    {
+      name: "Customer Home",
+      title: "🏠 ग्राहकाचं Home Screen",
+      desc: "झाडांचे प्रकार, जवळच्या नर्सर्‍या, Banner offers — सगळं एका ठिकाणी. Location आपोआप detect होतं."
+    },
+    {
+      name: "Nursery Login",
+      title: "🌿 उत्पादक लॉगिन",
+      desc: "उत्पादक आपला नोंदणी केलेला मोबाईल नंबर + पासवर्ड टाकतो. पहिल्यांदा नोंदणी असेल तर 'नोंदणी' tab वापरतो."
+    },
+    {
+      name: "Nursery Dashboard",
+      title: "📊 उत्पादकाचा Dashboard",
+      desc: "उत्पादकाला दिसतं — किती झाडे आहेत, किती चौकशा आल्या, किती views झाले, किती calls. '+' बटण दाबून नवीन झाड add करता येतं."
+    },
+    {
+      name: "Plant Detail",
+      title: "🌸 झाडाची माहिती",
+      desc: "ग्राहक झाडावर क्लिक करतो → पूर्ण माहिती दिसते — नाव, किंमत, पाणी/ऊन/तापमान. थेट नर्सरीशी संपर्क बटण आहे!"
+    }
+  ];
+
+  let current = 0;
+  const total = slides.length;
+
+  // Create progress dots
+  const dotsContainer = document.getElementById('progressDots');
+  slides.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'progress-dot' + (i === 0 ? ' active' : '');
+    dot.onclick = () => goTo(i);
+    dotsContainer.appendChild(dot);
+  });
+
+  function updateUI() {
+    // Update slides
+    document.querySelectorAll('.slide').forEach((s, i) => {
+      s.classList.toggle('active', i === current);
+    });
+
+    // Update dots
+    document.querySelectorAll('.progress-dot').forEach((d, i) => {
+      d.className = 'progress-dot' + (i === current ? ' active' : (i < current ? ' done' : ''));
+    });
+
+    // Update counter
+    document.getElementById('slideCounter').textContent = `${current + 1} / ${total}`;
+    document.getElementById('slideName').textContent = slides[current].name;
+
+    // Update description
+    const desc = slides[current];
+    document.getElementById('stepDesc').innerHTML = `
+      <div class="step-num">Step ${current + 1}</div>
+      <h3>${desc.title}</h3>
+      <p>${desc.desc}</p>
+    `;
+
+    // Update buttons
+    document.getElementById('prevBtn').disabled = current === 0;
+    document.getElementById('nextBtn').disabled = current === total - 1;
+  }
+
+  function navigate(dir) {
+    const newIdx = current + dir;
+    if (newIdx >= 0 && newIdx < total) {
+      goTo(newIdx);
+    }
+  }
+
+  function goTo(idx) {
+    current = idx;
+    updateUI();
+  }
+
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') navigate(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') navigate(-1);
+  });
+
+  // Touch/swipe support
+  let touchStartX = 0;
+  document.querySelector('.phone-frame').addEventListener('touchstart', e => {
+    touchStartX = e.touches[0].clientX;
+  });
+  document.querySelector('.phone-frame').addEventListener('touchend', e => {
+    const diff = touchStartX - e.changedTouches[0].clientX;
+    if (Math.abs(diff) > 40) navigate(diff > 0 ? 1 : -1);
+  });
+
+  updateUI();
+</script>
+</body>
+</html>
