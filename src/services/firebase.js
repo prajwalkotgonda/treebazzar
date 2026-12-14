@@ -1195,26 +1195,29 @@ export async function deleteCityFromFirestore(cityId) {
  * Upload a compressed base64 JPEG to Bunny.net via `/api/bunny-upload`.
  * Returns the public CDN URL on success, or null if unavailable.
  */
-async function uploadAdPhotoToBunny(adId, photoData) {
-  if (typeof fetch === 'undefined' || !photoData) return null;
+export async function uploadImageToBunny(storagePath, base64Data) {
+  if (typeof fetch === 'undefined' || !base64Data || !storagePath) return null;
   try {
     const origin = import.meta.env?.VITE_AD_IMAGE_BASE_URL || window.location.origin;
     const uploadUrl = new URL('/api/bunny-upload', origin).href;
-    const storagePath = `ads/${adId}_${Date.now()}.jpg`;
     const res = await fetch(uploadUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         path: storagePath,
         contentType: 'image/jpeg',
-        dataBase64: photoData
+        dataBase64: base64Data
       })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      console.warn(`Bunny.net upload failed (${res.status}):`, errBody);
+      return null;
+    }
     const data = await res.json();
     return data?.ok && data?.url ? data.url : null;
   } catch (err) {
-    console.warn('Bunny.net ad photo upload failed, falling back to Firestore:', err);
+    console.warn('Bunny.net upload failed:', err);
     return null;
   }
 }
@@ -1227,7 +1230,7 @@ export async function saveAdToFirestore(ad, photoData) {
   let fallbackPhotoData;
 
   if (photoData) {
-    const bunnyUrl = await uploadAdPhotoToBunny(normalized.id, photoData);
+    const bunnyUrl = await uploadImageToBunny(`ads/${normalized.id}_${Date.now()}.jpg`, photoData);
     if (bunnyUrl) {
       Object.assign(normalized, { photo: bunnyUrl, photoUrl: bunnyUrl, imageUrl: bunnyUrl, image: bunnyUrl });
     } else {

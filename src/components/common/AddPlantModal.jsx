@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { X, Sprout, Image, DollarSign, Building2, Tag } from 'lucide-react';
+import { X, Sprout, Image, DollarSign, Building2, Tag, Upload, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { PLANT_CATEGORIES, FALLBACK_PLANT_IMAGE } from '../../data/mockData';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { compressAdPhoto, MAX_AD_PHOTO_FILE_SIZE } from '../../utils/adPhoto';
+import { uploadImageToBunny } from '../../services/firebase';
 
 export default function AddPlantModal({ 
   isOpen, 
@@ -28,6 +30,38 @@ export default function AddPlantModal({
   });
 
   const [errors, setErrors] = useState({});
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState('');
+
+  const handlePlantPhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    setPhotoUploadError('');
+
+    if (!file.type.startsWith('image/')) {
+      setPhotoUploadError(lang === 'mr' ? 'कृपया वैध फोटो फाईल निवडा' : 'Please select a valid image file');
+      return;
+    }
+    if (file.size > MAX_AD_PHOTO_FILE_SIZE) {
+      setPhotoUploadError(lang === 'mr' ? 'फोटो १० MB पेक्षा लहान असावा' : 'Image must be smaller than 10 MB');
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const base64 = await compressAdPhoto(file);
+      const bunnyUrl = await uploadImageToBunny(`plants/plant_${Date.now()}.jpg`, base64);
+      setFormData(prev => ({
+        ...prev,
+        photoUrl: bunnyUrl || `data:image/jpeg;base64,${base64}`
+      }));
+    } catch {
+      setPhotoUploadError(lang === 'mr' ? 'फोटो अपलोड करताना अडचण आली' : 'Unable to upload plant photo');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen && (!formData.nurseryId || !nurseries.find(n => n.id === formData.nurseryId))) {
@@ -277,18 +311,38 @@ export default function AddPlantModal({
             </div>
           </div>
 
-          {/* Photo URL */}
+          {/* Photo URL / Bunny.net Upload */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               {t('labelPhotoUrl')}
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:border-[#2E7D32] bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shrink-0 transition-colors">
+                {isUploadingPhoto ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1E5631]" />
+                    <span>{lang === 'mr' ? 'अपलोड...' : 'Uploading...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-3.5 h-3.5 text-[#1E5631]" />
+                    <span>{lang === 'mr' ? 'फोटो अपलोड' : 'Upload'}</span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePlantPhotoUpload}
+                  disabled={isUploadingPhoto}
+                  className="hidden"
+                />
+              </label>
               <input
                 type="text"
                 placeholder="https://..."
-                value={formData.photoUrl}
+                value={formData.photoUrl.startsWith('data:') ? '' : formData.photoUrl}
                 onChange={e => setFormData({ ...formData, photoUrl: e.target.value })}
-                className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:border-[#2E7D32] focus:outline-hidden"
+                className="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:border-[#2E7D32] focus:outline-hidden"
               />
               <div className="w-9 h-9 rounded-xl border border-slate-200 overflow-hidden bg-slate-50 flex items-center justify-center shrink-0">
                 <img 
@@ -299,6 +353,9 @@ export default function AddPlantModal({
                 />
               </div>
             </div>
+            {photoUploadError && (
+              <p className="text-[11px] text-rose-500 font-medium mt-1">{photoUploadError}</p>
+            )}
           </div>
 
           {/* Descriptions */}

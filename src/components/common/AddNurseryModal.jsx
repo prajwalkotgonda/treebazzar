@@ -6,6 +6,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { BUSINESS_TYPES } from '../../data/businessTypes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { compressAdPhoto, MAX_AD_PHOTO_FILE_SIZE } from '../../utils/adPhoto';
+import { uploadImageToBunny } from '../../services/firebase';
 
 export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities = [], existingNurseries = [] }) {
   const { lang } = useLanguage();
@@ -174,7 +175,11 @@ export default function AddNurseryModal({ isOpen, onClose, onAddNursery, cities 
     setIsCompressingImage(true);
     try {
       const base64 = await compressAdPhoto(file);
-      setFormData(prev => ({ ...prev, image: `data:image/jpeg;base64,${base64}` }));
+      const bunnyUrl = await uploadImageToBunny(`nurseries/nursery_${Date.now()}.jpg`, base64);
+      setFormData(prev => ({
+        ...prev,
+        image: bunnyUrl || `data:image/jpeg;base64,${base64}`
+      }));
     } catch {
       setImageError(lang === 'mr' ? 'फोटो प्रोसेस करताना अडचण आली' : 'Unable to process image');
     } finally {
