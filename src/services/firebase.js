@@ -1242,6 +1242,7 @@ export const DEFAULT_SUBSCRIPTION_SETTINGS = {
   planAmount: 6499,
   planDurationMonths: 6,
   trialDays: 3,
+  showDuration: true,
   updatedAt: ''
 };
 
@@ -1252,6 +1253,7 @@ export function normalizeSubscriptionSettings(data) {
   const rawAmount = Number(data.planAmount);
   const rawDuration = Number(data.planDurationMonths);
   const rawTrial = Number(data.trialDays);
+  const showDuration = typeof data.showDuration === 'boolean' ? data.showDuration : DEFAULT_SUBSCRIPTION_SETTINGS.showDuration;
 
   let updatedAt = '';
   if (typeof data.updatedAt === 'string') {
@@ -1264,6 +1266,7 @@ export function normalizeSubscriptionSettings(data) {
     planAmount: Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : DEFAULT_SUBSCRIPTION_SETTINGS.planAmount,
     planDurationMonths: Number.isFinite(rawDuration) && rawDuration >= 1 ? Math.floor(rawDuration) : DEFAULT_SUBSCRIPTION_SETTINGS.planDurationMonths,
     trialDays: Number.isFinite(rawTrial) && rawTrial >= 0 ? Math.floor(rawTrial) : DEFAULT_SUBSCRIPTION_SETTINGS.trialDays,
+    showDuration,
     updatedAt
   };
 }
@@ -1330,11 +1333,12 @@ export async function subscribeToSubscriptionSettings(onDataReceived, onError) {
 /**
  * Save global subscription plan settings to Firestore `app_config/subscription` with merge: true
  */
-export async function saveSubscriptionSettingsToFirestore({ planAmount, planDurationMonths, trialDays }) {
+export async function saveSubscriptionSettingsToFirestore({ planAmount, planDurationMonths, trialDays, showDuration = true }) {
   const payload = sanitizePayload({
     planAmount: Number(planAmount),
     planDurationMonths: Math.floor(Number(planDurationMonths)),
     trialDays: Math.floor(Number(trialDays)),
+    showDuration: Boolean(showDuration),
     updatedAt: new Date().toISOString()
   });
 

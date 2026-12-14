@@ -10,7 +10,9 @@ import {
   Loader2,
   Sparkles,
   Store,
-  ArrowRight
+  ArrowRight,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -26,7 +28,8 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
   const [formState, setFormState] = useState({
     planAmount: String(DEFAULT_SUBSCRIPTION_SETTINGS.planAmount),
     planDurationMonths: String(DEFAULT_SUBSCRIPTION_SETTINGS.planDurationMonths),
-    trialDays: String(DEFAULT_SUBSCRIPTION_SETTINGS.trialDays)
+    trialDays: String(DEFAULT_SUBSCRIPTION_SETTINGS.trialDays),
+    showDuration: DEFAULT_SUBSCRIPTION_SETTINGS.showDuration
   });
   const [savedSettings, setSavedSettings] = useState(DEFAULT_SUBSCRIPTION_SETTINGS);
   const [loading, setLoading] = useState(true);
@@ -45,7 +48,8 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
       setFormState({
         planAmount: String(settings.planAmount),
         planDurationMonths: String(settings.planDurationMonths),
-        trialDays: String(settings.trialDays)
+        trialDays: String(settings.trialDays),
+        showDuration: settings.showDuration !== false
       });
       setLoading(false);
     };
@@ -146,14 +150,22 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
       const updated = await saveSubscriptionSettingsToFirestore({
         planAmount: Number(formState.planAmount),
         planDurationMonths: Number(formState.planDurationMonths),
-        trialDays: Number(formState.trialDays)
+        trialDays: Number(formState.trialDays),
+        showDuration: formState.showDuration
       });
 
       setSavedSettings(updated);
+      const durationLabel = updated.showDuration
+        ? lang === 'mr'
+          ? ` / ${updated.planDurationMonths} महिने`
+          : ` / ${updated.planDurationMonths} months`
+        : lang === 'mr'
+          ? ' (कालावधी लपवला)'
+          : ' (Duration hidden)';
       const successMsg =
         lang === 'mr'
-          ? `सबस्क्रिप्शन प्लॅन सेटिंग्ज सेव्ह झाल्या! (₹${updated.planAmount.toLocaleString('en-IN')} / ${updated.planDurationMonths} महिने • ${updated.trialDays} दिवस फ्री ट्रायल)`
-          : `Subscription plan settings saved! (₹${updated.planAmount.toLocaleString('en-IN')} / ${updated.planDurationMonths} months • ${updated.trialDays} days free trial)`;
+          ? `सबस्क्रिप्शन प्लॅन सेटिंग्ज सेव्ह झाल्या! (₹${updated.planAmount.toLocaleString('en-IN')}${durationLabel} • ${updated.trialDays} दिवस फ्री ट्रायल)`
+          : `Subscription plan settings saved! (₹${updated.planAmount.toLocaleString('en-IN')}${durationLabel} • ${updated.trialDays} days free trial)`;
 
       setSaveSuccess(successMsg);
 
@@ -179,6 +191,7 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
   const previewAmount = Number(formState.planAmount) > 0 ? Number(formState.planAmount) : savedSettings.planAmount;
   const previewMonths = Number(formState.planDurationMonths) >= 1 ? Math.floor(Number(formState.planDurationMonths)) : savedSettings.planDurationMonths;
   const previewTrial = Number(formState.trialDays) >= 0 && formState.trialDays !== '' ? Math.floor(Number(formState.trialDays)) : savedSettings.trialDays;
+  const previewShowDuration = formState.showDuration !== false;
 
   return (
     <div className="space-y-6">
@@ -337,6 +350,69 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
                 </div>
               </div>
 
+              {/* 4. showDuration Visibility Toggle */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+                    {formState.showDuration ? (
+                      <Eye className="w-3.5 h-3.5 text-[#1E5631]" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5 text-amber-600" />
+                    )}
+                    <span>{lang === 'mr' ? 'कालावधी दृश्यमानता (Duration Visibility)' : 'Membership Duration Visibility'}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {formState.showDuration
+                      ? lang === 'mr'
+                        ? `मोबाईल अ‍ॅपमध्ये "${previewMonths} महिने प्रीमियम सदस्यता" असे दिसेल.`
+                        : `Visible in app: "${previewMonths} Months Premium Membership" with / ${previewMonths} months.`
+                      : lang === 'mr'
+                        ? 'मोबाईल अ‍ॅपमध्ये कालावधी लपवून फक्त "प्रीमियम सदस्यता" असे दिसेल.'
+                        : 'Hidden in app: Shows "Premium Membership" without duration details.'}
+                  </p>
+                  <p className="text-[10px] text-slate-400">
+                    Field: showDuration ({formState.showDuration ? 'true — Visible' : 'false — Hidden'})
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={formState.showDuration}
+                  onClick={() => {
+                    setSaveSuccess('');
+                    setSaveError('');
+                    setFormState({ ...formState, showDuration: !formState.showDuration });
+                  }}
+                  className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer shrink-0 self-start sm:self-center ${
+                    formState.showDuration
+                      ? 'bg-emerald-50 border-emerald-200 text-[#1E5631]'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  <span
+                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                      formState.showDuration ? 'bg-[#1E5631]' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                        formState.showDuration ? 'translate-x-4' : 'translate-x-1'
+                      }`}
+                    />
+                  </span>
+                  <span>
+                    {formState.showDuration
+                      ? lang === 'mr'
+                        ? 'कालावधी दाखवा (Visible)'
+                        : 'Visible'
+                      : lang === 'mr'
+                        ? 'कालावधी लपवा (Hidden)'
+                        : 'Hidden'}
+                  </span>
+                </button>
+              </div>
+
               {/* Success Confirmation Banner */}
               {saveSuccess && (
                 <div
@@ -402,13 +478,25 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
               </span>
             </div>
 
+            <p className="text-xs font-bold text-[#1E5631]">
+              {previewShowDuration
+                ? lang === 'mr'
+                  ? `${previewMonths} महिने प्रीमियम सदस्यता`
+                  : `${previewMonths} Months Premium Membership`
+                : lang === 'mr'
+                  ? 'प्रीमियम सदस्यता'
+                  : 'Premium Membership'}
+            </p>
+
             <div className="flex items-baseline gap-1.5">
               <span className="text-3xl font-black text-slate-900">
                 ₹{previewAmount.toLocaleString('en-IN')}
               </span>
-              <span className="text-xs font-semibold text-slate-500">
-                / {previewMonths} {lang === 'mr' ? 'महिने' : previewMonths === 1 ? 'month' : 'months'}
-              </span>
+              {previewShowDuration && (
+                <span className="text-xs font-semibold text-slate-500">
+                  / {previewMonths} {lang === 'mr' ? 'महिने' : previewMonths === 1 ? 'month' : 'months'}
+                </span>
+              )}
             </div>
 
             <div className="pt-2 border-t border-emerald-200/70 space-y-1.5 text-xs text-slate-700">
@@ -418,12 +506,14 @@ export default function SubscriptionsView({ nurseries = [], onNavigate, showToas
                   {previewTrial} {lang === 'mr' ? 'दिवस' : previewTrial === 1 ? 'day' : 'days'}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">{lang === 'mr' ? 'प्रति महिना खर्च:' : 'Effective Monthly:'}</span>
-                <span className="font-bold text-slate-800">
-                  ₹{Math.round(previewAmount / Math.max(1, previewMonths)).toLocaleString('en-IN')}/mo
-                </span>
-              </div>
+              {previewShowDuration && (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">{lang === 'mr' ? 'प्रति महिना खर्च:' : 'Effective Monthly:'}</span>
+                  <span className="font-bold text-slate-800">
+                    ₹{Math.round(previewAmount / Math.max(1, previewMonths)).toLocaleString('en-IN')}/mo
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
